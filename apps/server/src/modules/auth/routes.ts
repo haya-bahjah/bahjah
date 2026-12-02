@@ -16,7 +16,7 @@ import {
   pollDeviceAuthorization,
   startDeviceAuthorization,
 } from './deviceCode';
-import { signAuthToken } from './jwt';
+import { renewAccountToken, shouldRenewAccountToken, signAuthToken } from './jwt';
 import { requireAuth } from './middleware';
 import {
   AuthError,
@@ -160,7 +160,17 @@ authRouter.get('/me', requireAuth, async (req, res, next) => {
       res.status(404).json({ error: { code: 'NOT_FOUND', message: 'User not found.' } });
       return;
     }
-    res.json({ user });
+    // A television may sit on its home screen for weeks without ever opening
+    // a socket, so the socket's renewal would never reach it. This is the
+    // call every client makes on startup, which makes it the other place a
+    // session can be kept alive. Guests are left alone: theirs is renewed
+    // while they are actually playing, which is the whole point of the
+    // six-hour rule.
+    const renewed =
+      !user.isGuest && shouldRenewAccountToken(req.tokenExpiresAt ?? null)
+        ? renewAccountToken(req.userId!, req.tokenRenewUntil ?? null)
+        : null;
+    res.json({ user, ...(renewed ? { token: renewed } : {}) });
   } catch (err) {
     next(err);
   }

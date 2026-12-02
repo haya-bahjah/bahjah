@@ -88,6 +88,17 @@ const BahjahSession = (() => {
     return true;
   }
 
+  // The same idea for a real account, and the same guard: a no-op unless an
+  // account token is already stored, so it can never promote a guest, or
+  // somebody signed out, into a signed-in session. The stored user is left
+  // untouched -- only the credential is being replaced.
+  function replaceToken(token) {
+    if (typeof token !== 'string' || !token) return false;
+    if (!localStorage.getItem(TOKEN_KEY)) return false;
+    localStorage.setItem(TOKEN_KEY, token);
+    return true;
+  }
+
   function getGuestProfile() {
     try {
       const p = JSON.parse(localStorage.getItem(GUEST_PROFILE_KEY) || 'null');
@@ -156,7 +167,14 @@ const BahjahSession = (() => {
         return null;
       }
       const data = await res.json();
-      if (!tokenOverride) save(token, data.user);
+      // The server hands back a replacement when the session is near its end
+      // (see auth/jwt.ts). Banking it here is what keeps a television signed
+      // in: a set may sit on its home screen for weeks and never open a
+      // socket, so this startup call is the only renewal it ever gets.
+      //
+      // Only for the stored session -- a caller validating somebody else's
+      // token asked not to touch storage, and that still holds.
+      if (!tokenOverride) save(typeof data.token === 'string' && data.token ? data.token : token, data.user);
       return data.user;
     } catch {
       // Network hiccup: keep the optimistic cached user rather than signing
@@ -176,7 +194,7 @@ const BahjahSession = (() => {
   }
 
   return {
-    getToken, getUser, save, clear, fetchMe,
+    getToken, getUser, save, clear, fetchMe, replaceToken,
     saveGuest, clearGuest, replaceGuestToken, getGuestToken, getGuestUser, getGuestProfile, rememberGuestProfile,
     getActiveToken, getActiveUser,
   };

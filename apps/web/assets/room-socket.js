@@ -238,6 +238,20 @@
       } catch (e) { /* storage unavailable; the current socket still works */ }
     });
 
+    // The same for a real account, on its own event rather than the one
+    // above. A guest token and an account token live in separate slots, and
+    // a page can hold both, so the two must never be banked by guessing:
+    // 'session:token' has always meant the guest slot, and an older tab that
+    // predates this simply ignores an event it does not know.
+    socket.on('session:account-token', function (payload) {
+      var token = payload && payload.token;
+      if (!token || typeof token !== 'string') return;
+      try {
+        var s = session();
+        if (s && s.replaceToken) s.replaceToken(token);
+      } catch (e) { /* storage unavailable; the current socket still works */ }
+    });
+
     // ----------------------------------------------------------- the drops
     socket.on('disconnect', function (reason) {
       joined = false;

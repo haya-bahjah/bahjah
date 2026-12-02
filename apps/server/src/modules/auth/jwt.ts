@@ -3,11 +3,72 @@ import { env } from '../../config/env';
 
 export interface AuthTokenPayload {
   sub: string;
+  // Renewal limit, in epoch SECONDS: the furthest out this session may ever
+  // be pushed. See renewAccountToken below for why a sliding window needs a
+  // hard stop. Absent on every token minted before this existed.
+  rl?: number;
 }
 
-export function signAuthToken(userId: string): string {
-  const payload: AuthTokenPayload = { sub: userId };
-  return jwt.sign(payload, env.jwtSecret, { expiresIn: '30d' });
+// Thirty days, as before. What changes is that it can now slide: see
+// renewAccountToken.
+const ACCOUNT_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+// How long a session may keep sliding before the person has to sign in
+// again, whatever they do. Six months.
+//
+// This exists because of a gap this codebase has not closed: there is no
+// token denylist, so "sign out everywhere" and a stolen television cannot be
+// honoured. A plain thirty-day expiry at least bounded that at thirty days.
+// Renewal without a ceiling would make a leaked token valid forever, which
+// is a worse position than the one being improved on -- so the window slides
+// up to here and no further.
+//
+// Six months rather than one is a judgement about where the pain lands: a
+// television in a living room re-signing in twice a year is a minor
+// annoyance, monthly is a support burden. It is a dial, not a law.
+const ACCOUNT_SESSION_MAX_SECONDS = 180 * 24 * 60 * 60;
+
+// How close to expiry a token has to be before it is worth replacing. Seven
+// days: a television used at all in any given week never sees a logged-out
+// screen, while one left off for a month lapses exactly as it does today.
+export const ACCOUNT_TOKEN_RENEW_WITHIN_MS = 7 * 24 * 60 * 60 * 1000;
+
+// `renewUntil` is carried forward from the token being replaced, so renewing
+// never moves the ceiling. Omitted on a fresh sign-in, which starts the
+// clock.
+export function signAuthToken(userId: string, renewUntil?: number): string {
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const limit = renewUntil ?? nowSeconds + ACCOUNT_SESSION_MAX_SECONDS;
+  // Never past the ceiling, even if the usual thirty days would reach beyond
+  // it -- the last token of a session is a short one.
+  const expiresIn = Math.min(ACCOUNT_TOKEN_TTL_SECONDS, limit - nowSeconds);
+  const payload: AuthTokenPayload = { sub: userId, rl: limit };
+  return jwt.sign(payload, env.jwtSecret, { expiresIn });
+}
+
+// Whether a still-valid account token is close enough to expiry to be worth
+// replacing. Kept separate from the minting below so the decision can be
+// tested without reading a clock out of a signature.
+export function shouldRenewAccountToken(expiresAt: number | null, now = Date.now()): boolean {
+  if (expiresAt === null) return false;
+  return expiresAt - now <= ACCOUNT_TOKEN_RENEW_WITHIN_MS;
+}
+
+// A replacement token for a session that is still inside its ceiling, or
+// null when it has run out of rope and the person must sign in again.
+//
+// A token with no `rl` claim predates this and is adopted into the scheme
+// rather than refused: it is given a fresh ceiling, so existing sessions
+// roll over quietly instead of every signed-in visitor being logged out by
+// the deploy that ships this.
+// Takes no injected clock on purpose: signAuthToken reads the real one, and
+// a second notion of "now" in here would only be able to disagree with it.
+// The part worth testing in isolation is shouldRenewAccountToken above; this
+// is verified by reading the claims off what it returns.
+export function renewAccountToken(userId: string, renewUntil: number | null): string | null {
+  if (renewUntil === null) return signAuthToken(userId);
+  if (Math.floor(Date.now() / 1000) >= renewUntil) return null;
+  return signAuthToken(userId, renewUntil);
 }
 
 // Guests get a short-lived token instead of the 30-day one real accounts
@@ -26,6 +87,9 @@ export interface VerifiedAuthToken extends AuthTokenPayload {
   // When this token stops being accepted, in epoch milliseconds, or null
   // for one minted without an expiry.
   expiresAt: number | null;
+  // The session's ceiling, in epoch seconds, or null for a token minted
+  // before renewal existed. Carried forward by renewAccountToken.
+  renewUntil: number | null;
 }
 
 // Same check as verifyAuthToken, and additionally reports when the token
@@ -36,6 +100,7 @@ export function verifyAuthTokenWithExpiry(token: string): VerifiedAuthToken {
   return {
     sub: payload.sub,
     expiresAt: typeof payload.exp === 'number' ? payload.exp * 1000 : null,
+    renewUntil: typeof payload.rl === 'number' ? payload.rl : null,
   };
 }
 

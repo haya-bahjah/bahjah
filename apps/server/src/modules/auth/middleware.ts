@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import { verifyAuthToken } from './jwt';
+import { verifyAuthTokenWithExpiry } from './jwt';
 import './types';
 
 export const requireAuth: RequestHandler = (req, res, next) => {
@@ -10,7 +10,12 @@ export const requireAuth: RequestHandler = (req, res, next) => {
     return;
   }
   try {
-    req.userId = verifyAuthToken(token).sub;
+    // Same check as before; the extra fields let /me renew a long-lived
+    // session without re-parsing the header there.
+    const verified = verifyAuthTokenWithExpiry(token);
+    req.userId = verified.sub;
+    req.tokenExpiresAt = verified.expiresAt;
+    req.tokenRenewUntil = verified.renewUntil;
     next();
   } catch {
     res.status(401).json({ error: { code: 'UNAUTHENTICATED', message: 'Session expired, sign in again.' } });

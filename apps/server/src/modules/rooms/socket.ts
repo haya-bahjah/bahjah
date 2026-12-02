@@ -1,7 +1,13 @@
 import type { GameStatePayload } from '@bahjah/shared';
 import type { Server, Socket } from 'socket.io';
 import { updateAvatar, updateGuestDisplayName } from '../auth/service';
-import { isTokenExpiredError, signGuestToken, verifyAuthTokenWithExpiry } from '../auth/jwt';
+import {
+  isTokenExpiredError,
+  renewAccountToken,
+  shouldRenewAccountToken,
+  signGuestToken,
+  verifyAuthTokenWithExpiry,
+} from '../auth/jwt';
 import { prisma } from '../../db/prisma';
 import { avatarSchema } from '../auth/validation';
 import { guestNameSchema } from './validation';
@@ -33,8 +39,11 @@ import { clearRateLimit, isRateLimited } from './wsRateLimit';
 interface SocketData {
   userId: string;
   // When the token this socket handshook with runs out, epoch ms, or null
-  // for one without an expiry. Read by renewGuestTokenIfExpiringSoon.
+  // for one without an expiry. Read by renewSessionTokenIfExpiringSoon.
   tokenExpiresAt: number | null;
+  // That session's ceiling, epoch seconds, or null for a token minted before
+  // renewal existed. Carried forward so renewing never moves it.
+  tokenRenewUntil: number | null;
 }
 
 // A guest's token lives six hours so that a QR-code join does not leave
@@ -51,16 +60,43 @@ interface SocketData {
 // on time -- but expiring in the middle of a game is now impossible.
 const GUEST_TOKEN_RENEW_WITHIN_MS = 2 * 60 * 60 * 1000;
 
-async function renewGuestTokenIfExpiringSoon(socket: Socket, userId: string): Promise<void> {
-  const { tokenExpiresAt } = socket.data as SocketData;
+// The same idea now covers real accounts, for the television's sake.
+//
+// A thirty-day token means a set in a living room signs itself out every
+// month, and signing back in on a television is the whole QR-and-phone dance
+// again -- a support burden rather than an annoyance. So an account that is
+// demonstrably still in use is handed a fresh token too, under a ceiling
+// (auth/jwt.ts) so a sliding session cannot slide forever.
+//
+// Guests and accounts are told over DIFFERENT EVENTS on purpose. A page
+// loaded before this shipped knows only 'session:token' and banks whatever
+// it receives as a guest token; handing it an account token over that event
+// would write the account's session into the guest slot. An unknown event
+// is ignored instead, so an old tab simply keeps the behaviour it had.
+async function renewSessionTokenIfExpiringSoon(socket: Socket, userId: string): Promise<void> {
+  const { tokenExpiresAt, tokenRenewUntil } = socket.data as SocketData;
   if (tokenExpiresAt === null) return;
-  // A real account's token has thirty days on it, so it never gets this far
-  // and never costs a lookup; only a guest's six-hour one does.
-  if (tokenExpiresAt - Date.now() > GUEST_TOKEN_RENEW_WITHIN_MS) return;
+  // Cheap gate first: most handshakes are nowhere near expiry and must not
+  // cost a lookup.
+  if (
+    tokenExpiresAt - Date.now() > GUEST_TOKEN_RENEW_WITHIN_MS &&
+    !shouldRenewAccountToken(tokenExpiresAt)
+  ) {
+    return;
+  }
   try {
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { isGuest: true } });
-    if (!user?.isGuest) return;
-    socket.emit('session:token', { token: signGuestToken(userId) });
+    if (user?.isGuest) {
+      if (tokenExpiresAt - Date.now() > GUEST_TOKEN_RENEW_WITHIN_MS) return;
+      socket.emit('session:token', { token: signGuestToken(userId) });
+      return;
+    }
+    if (!user) return;
+    if (!shouldRenewAccountToken(tokenExpiresAt)) return;
+    // Null means the session has reached its ceiling: let it lapse and make
+    // them sign in, which is the point of having one.
+    const renewed = renewAccountToken(userId, tokenRenewUntil);
+    if (renewed) socket.emit('session:account-token', { token: renewed });
   } catch {
     // Best-effort. A failed renewal leaves the player exactly as well off as
     // before this existed, so it must never break the connection itself.
@@ -245,6 +281,7 @@ export function registerRoomSocketHandlers(io: Server): void {
       const data = socket.data as SocketData;
       data.userId = verified.sub;
       data.tokenExpiresAt = verified.expiresAt;
+      data.tokenRenewUntil = verified.renewUntil;
       next();
     } catch (err) {
       refuse(next, isTokenExpiredError(err) ? 'TOKEN_EXPIRED' : 'UNAUTHENTICATED');
@@ -255,7 +292,7 @@ export function registerRoomSocketHandlers(io: Server): void {
     const userId = (socket.data as SocketData).userId;
     let joinedCode: string | null = null;
 
-    void renewGuestTokenIfExpiringSoon(socket, userId);
+    void renewSessionTokenIfExpiringSoon(socket, userId);
 
     function withRateLimit(handler: (...args: any[]) => Promise<void>) {
       return async (...args: any[]) => {
