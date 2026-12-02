@@ -53,6 +53,24 @@ const emptySinceKey = (code: string) => `bahjah:room-empty:${code}`;
 // comment above says this list exists to prevent. A key that is not there
 // simply waits out its own TTL, so this is a leak rather than a fault, but
 // it is the kind that only grows.
+// WHAT BELONGS HERE: every Redis key whose name ends in a room code.
+//
+// WHAT DOES NOT, and this is the trap:
+//
+//   bahjah:saudi-home-recent:<hostId>  and  bahjah:trivia-recent:<hostId>
+//     are keyed by HOST, not by room. They are what stops a host being
+//     shown the same categories or questions twice, across every room they
+//     ever open. Sweeping one of their rooms must not reset that -- it
+//     would hand them a repeat of the game they just played, which is
+//     precisely the bug the no-repeat tracking exists to prevent.
+//
+//   bahjah:room-lock:<code>  and  bahjah:tick-claim:<kind>:<code>:<when>
+//     are room-keyed but live for seconds. They expire long before a sweep
+//     looks, so listing them would only add round trips.
+//
+// The list drifted twice before this comment: games were added and their
+// keys were not. scripts/check-room-keys.js now fails the build on the
+// third occurrence, so this stays a list rather than becoming a habit.
 const roomKeys = (code: string) => [
   `bahjah:presence:${code}`,
   `bahjah:game-state:${code}`,
@@ -60,9 +78,16 @@ const roomKeys = (code: string) => [
   `bahjah:kyb-config:${code}`,
   `bahjah:mafia-config:${code}`,
   `bahjah:auction-config:${code}`,
+  `bahjah:auction-played:${code}`,
   `bahjah:fabrication-config:${code}`,
+  `bahjah:fabrication-used:${code}`,
   `bahjah:ihj-config:${code}`,
   `bahjah:saudi-home-rooms:${code}`,
+  `bahjah:foa-config:${code}`,
+  `bahjah:foa-played:${code}`,
+  `bahjah:wai-config:${code}`,
+  `bahjah:wai-played:${code}`,
+  `bahjah:maj-room:${code}`,
   emptySinceKey(code),
 ];
 

@@ -32,3 +32,8 @@ jobs:
       # hides itself and never comes back. See the script's header.
       - name: Every page un-hides itself
         run: node scripts/check-page-visibility.js
+
+      # A room-scoped Redis key that the sweeper does not know about outlives
+      # its room. Nothing misbehaves, so no test catches it. See the script.
+      - name: Every room-scoped Redis key is swept
+        run: node scripts/check-room-keys.js
