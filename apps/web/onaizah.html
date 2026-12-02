@@ -109,7 +109,6 @@ h1,h2,h3,p{margin:0}
 .names{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .name{min-height:48px;border-radius:10px;border:1.5px solid var(--border);background:var(--sand-50);font-size:19px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:opacity .24s,background .14s,transform .14s}
 .name:active{transform:scale(.98)}
-.name.used{background:var(--sand-200);color:var(--ink-300);text-decoration:line-through;border-color:transparent;cursor:default;font-weight:400}
 .locked .name{opacity:.55;cursor:default}
 /* Once a guess is locked only the pick and the right answer stay, so the
    bottom sheet can never cover the name it is talking about. */
@@ -434,19 +433,19 @@ function renderIntro1(){
 // 1e -> 1f / 1g
 function renderPhoto(){
   var st = S.state, pr = st.progress, cur = st.current, t = st.totals;
-  var used = pr.usedIds;
   mount(
     '<div class="hdr"><span class="lbl">صورة ' + ar(cur.photoIndex + 1) + ' من ' + ar(t.photos) + '</span>' + scoreChip(st.scores.total) + '</div>' +
     '<div class="bar"><i style="width:' + Math.round(pr.r1Count / t.photos * 100) + '%"></i></div>' +
     '<div class="kid"><img id="kid" src="' + esc(cur.photoUrl) + '" alt="صورة طفولة"></div>' +
     '<p class="prompt">مين صاحبة الصورة؟</p>' +
     '<div class="names" id="names">' + st.participants.map(function(p){
-      var u = used.indexOf(p.id) !== -1;
-      return '<button class="name' + (u ? ' used' : '') + '" data-id="' + p.id + '"' + (u ? ' disabled aria-disabled="true"' : '') + '>' + esc(p.name) + '</button>';
+      // All eight names stay available for every photo, including ones
+      // already picked for an earlier photo.
+      return '<button class="name" data-id="' + p.id + '">' + esc(p.name) + '</button>';
     }).join('') + '</div>'
   );
   var busy = false;
-  $$('.name:not(.used)').forEach(function(b){
+  $$('.name').forEach(function(b){
     b.onclick = function(){
       if (busy) return; busy = true;
       var id = b.getAttribute('data-id');
@@ -472,7 +471,6 @@ function renderPhoto(){
         prefetch();
       }).catch(function(e){
         $('#names').classList.remove('locked'); busy = false;
-        if (e.status === 409 && e.code === 'NAME_USED') return refresh().then(route);
         handleError(e);
       });
     };

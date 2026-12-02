@@ -113,8 +113,6 @@ async function progressOf(playerId: string) {
   return {
     r1Count: r1.length,
     r2Count,
-    // Names the player has already given to a photo; each can be used once.
-    usedIds: r1.map((g) => g.selected),
   };
 }
 
@@ -150,7 +148,7 @@ async function stateFor(player: Player) {
     // Names only. Which photo is whose is never sent ahead of a guess.
     participants: PARTICIPANTS.map((p) => ({ id: p.id, name: p.name })),
     totals: { photos: PHOTO_COUNT, questions: QUESTIONS.length, people: PEOPLE, predictions: PREDICTION_COUNT, maxScore: MAX_SCORE },
-    progress: { round, r1Count: prog.r1Count, r2Count: prog.r2Count, usedIds: prog.usedIds, questionIndex, participantIndex },
+    progress: { round, r1Count: prog.r1Count, r2Count: prog.r2Count, questionIndex, participantIndex },
     current,
   };
 }
@@ -238,7 +236,8 @@ onaizahRouter.post('/photo-guess', async (req: PlayerRequest, res, next) => {
     // Only the photo the player is actually on can be answered: stops a stale
     // second tab or a replayed request from answering out of order.
     if (photoIndex !== prog.r1Count) return err(res, 409, 'OUT_OF_SYNC', 'Already answered.');
-    if (prog.usedIds.includes(participantId)) return err(res, 409, 'NAME_USED', 'هذا الاسم اخترتيه قبل.');
+    // Every name stays available for every photo (the client's call): a name
+    // guessed wrongly on one photo can still be the right answer on another.
 
     const actualId = PHOTO_ORDER[photoIndex];
     const isCorrect = participantId === actualId;
