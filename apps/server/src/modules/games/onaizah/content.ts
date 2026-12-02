@@ -13,11 +13,12 @@
 
 export type Answer = 'YES' | 'NO' | 'MAYBE';
 
-// Every player row is stamped with this, and every query filters on it. It was
-// bumped from 'onaizah2026' on 2026-12-02 to start the real game with an empty
-// leaderboard: players who joined before then (all test runs) are no longer
-// listed or counted, and their phones are sent back to the name screen.
-export const GAME_ID = 'onaizah2026-live';
+// Every player row is stamped with this, and every query filters on it.
+// Changing it clears the game: rows under any other id are deleted by the
+// sweep in routes.ts, and their phones are sent back to the name screen.
+// History: 'onaizah2026' (first tests) -> 'onaizah2026-live' -> this, both
+// times at the client's request to clear all players (2026-12-02).
+export const GAME_ID = 'onaizah2026-v3';
 export const LINK_KEY = 'onaizah2026';
 
 // The game is live until the client asks for it to be taken down. Flipping
