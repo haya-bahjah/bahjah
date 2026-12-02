@@ -28,6 +28,11 @@ jobs:
       - name: Typecheck server
         run: npx tsc --noEmit --project apps/server/tsconfig.json
 
+      # apps/tv's core deliberately imports nothing platform-specific, which
+      # is what lets it be typechecked (and tested) without a television.
+      - name: Typecheck the TV client core
+        run: npx tsc --noEmit --project apps/tv/tsconfig.json
+
       # apps/web has no build step, so nothing else would catch a page that
       # hides itself and never comes back. See the script's header.
       - name: Every page un-hides itself
