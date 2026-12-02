@@ -198,3 +198,17 @@ export const deviceApproveRateLimit = rateLimit({
   handler: tooManyRequestsHandler,
   keyGenerator: (req: Request) => `device-approve:${req.userId ?? 'anonymous'}`,
 });
+
+// Client error reports (diagnostics/routes.ts). Unauthenticated by design,
+// and every accepted report writes a line to the log -- which costs money and
+// buries real reports if abused. Per address, and tight: a genuinely broken
+// client reports a handful of distinct faults, not hundreds. A set stuck in a
+// crash loop will have its reports dropped after thirty, by which point the
+// first thirty have already said everything the thirty-first would.
+export const clientErrorRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: tooManyRequestsHandler,
+});

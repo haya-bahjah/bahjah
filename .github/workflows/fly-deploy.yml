@@ -68,7 +68,10 @@ jobs:
           fi
 
       - name: Deploy
-        run: flyctl deploy --remote-only -a "$APP"
+        run: |
+          flyctl deploy --remote-only -a "$APP" \
+            --build-arg GIT_COMMIT="$GITHUB_SHA" \
+            --build-arg GIT_BRANCH="$GITHUB_REF_NAME"
 
       - name: Diagnose -- status and recent logs
         if: always()

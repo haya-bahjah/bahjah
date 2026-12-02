@@ -10,6 +10,7 @@ import { prisma } from './db/prisma';
 import { redis } from './db/redis';
 import { adminRouter } from './modules/admin/routes';
 import { authRouter } from './modules/auth/routes';
+import { diagnosticsRouter } from './modules/diagnostics/routes';
 import { contactRouter } from './modules/contact/routes';
 import { auctionRouter } from './modules/games/auction/routes';
 import { loadAuctionCategories } from './modules/games/auction/categoryBank';
@@ -115,6 +116,8 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+// Where a television reports that something broke; see the module's header.
+app.use('/api/diagnostics', diagnosticsRouter);
 app.use('/api/rooms', roomsRouter);
 app.use('/api/events', eventsRouter);
 app.use('/api/games/trivia', triviaRouter);
