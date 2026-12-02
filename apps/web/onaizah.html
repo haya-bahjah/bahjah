@@ -213,6 +213,9 @@ h1,h2,h3,p{margin:0}
 .rank-disc small{font-size:13px}
 .rank-disc b{font-size:26px}
 .me-card .tot b{font-size:34px}
+.tabs{display:flex;gap:6px;margin-top:10px}
+.tab{flex:1;min-height:40px;border-radius:8px;border:1.5px solid var(--border);background:var(--sand-50);font-size:15px;font-weight:700;cursor:pointer;color:var(--ink-700)}
+.tab.on{background:var(--turq-700);border-color:var(--turq-700);color:var(--sand-50)}
 .scroll{overflow-y:auto;flex:1;min-height:0;margin:0 -20px;padding:0 20px}
 
 /* breakdown */
@@ -262,13 +265,15 @@ function codeLine(){
   return '<p class="codeline">رمز الرجوع: <b>' + ar(c) + '</b></p>';
 }
 // عارفكم is played as three rounds over the same 26 questions.
+// Each part ends a game: Game 1 = the photo round + part 0; Games 2 and 3 are
+// played only if she chooses "play another round" (matches GAMES on the server).
 var PARTS = [
   { start:0,  count:10, name:'الجولة الثانية' },
-  { start:10, count:8,  name:'الجولة الثالثة' },
-  { start:18, count:8,  name:'الجولة الرابعة' }
+  { start:10, count:10, name:'الجولة الإضافية' },
+  { start:20, count:6,  name:'الجولة الأخيرة' }
 ];
 function partIndex(q){ for (var i = PARTS.length - 1; i >= 0; i--) if (q >= PARTS[i].start) return i; return 0; }
-function qLabel(q){ var p = PARTS[partIndex(q)]; return p.name + ' · سؤال ' + ar(q - p.start + 1) + ' من ' + ar(p.count); }
+function qLabel(q){ var p = PARTS[partIndex(q)]; return p.name + '، سؤال ' + ar(q - p.start + 1) + ' من ' + ar(p.count); }
 function partProgress(r2Count){
   var n = S.state.totals.people, p = PARTS[partIndex(Math.floor(r2Count / n))];
   return Math.min(100, (r2Count - p.start * n) / (p.count * n) * 100);
@@ -327,14 +332,14 @@ function toast(msg){
 // the server already has means this tab is behind, so catch up; anything
 // else is a network hiccup the player can simply retry.
 function handleError(e, retry){
-  // Signed out: idle for 10 minutes (her game was removed) or removed by the
+  // Signed out: away 5 minutes mid-game (her game was removed) or removed by the
   // admin. Either way she starts again from the name screen.
   if (e.status === 401){
     setToken(null);
-    return renderLobby(null, e.code === 'EXPIRED' ? e.message : 'انتهت لعبتك (ما فيه نشاط آخر ١٠ دقايق). تقدرين تبدين من جديد.');
+    return renderLobby(null, e.code === 'EXPIRED' ? e.message : 'طلعتي من اللعبة. اكتبي اسمك وابدئي من جديد.');
   }
   if (e.status === 410) return renderClosed();
-  if (e.status === 409 && e.code === 'OUT_OF_SYNC') return refresh().then(route);
+  if (e.status === 409 && (e.code === 'OUT_OF_SYNC' || e.code === 'NOT_OPTED' || e.code === 'ALL_DONE')) return refresh().then(route);
   toast('صار خلل بالاتصال، جرّبي مرة ثانية');
   if (retry) retry();
 }
@@ -384,7 +389,7 @@ function route(){
   var st = S.state, pr = st.progress;
   var pend = pendingSummary();
   if (pend !== -1) return renderSummary(pend);
-  if (pr.round === 'done') return renderFinal();
+  if (pr.round === 'done' || pr.round === 'end') return renderFinal();
   if (pr.round === 1) return pr.r1Count === 0 ? renderIntro1() : renderPhoto();
   if (pr.r2Count === 0) return renderR1Score();
   var ip = introPending(); if (ip !== -1) return renderIntro2(ip);
@@ -399,7 +404,7 @@ function boot(){
     refresh().then(function(st){
       var pr = st.progress;
       if (pr.r1Count === 0) return renderInstructions();
-      if (pr.round === 'done' && pendingSummary() === -1) return renderFinal();
+      if ((pr.round === 'done' || pr.round === 'end') && pendingSummary() === -1) return renderFinal();
       renderResume();
     }).catch(function(e){ handleError(e, boot); });
   }).catch(function(){
@@ -498,10 +503,11 @@ function renderInstructions(){
     '<p class="small">أهلاً ' + esc(S.state.player.name) + '</p>' +
     '<h1 class="title">كيف نلعب؟</h1>' +
     '<p class="muted" style="margin-top:8px">اختبري مدى معرفتك بالبنات! أولاً، حاولي تعرفين صاحبات الصور وهن صغار، وبعدها توقعي إجابات كل وحدة على مجموعة من الأسئلة. اختاري نعم أو لا أو ممكن، وشوفي مين تعرف المجموعة أكثر!</p>' +
-    '<div class="paper rcard"><span class="rnum r1">١</span><div><h3>مين أنا؟</h3><p>٨ صور طفولة · ١٠ نقاط لكل صح</p></div></div>' +
-    '<div class="paper rcard"><span class="rnum r2">٢</span><div><h3>عارفكم</h3><p>٣ جولات: ١٠ + ٨ + ٨ أسئلة × ٨ بنات · نقطة لكل صح</p></div></div>' +
+    '<div class="paper rcard"><span class="rnum r1">١</span><div><h3>مين أنا؟</h3><p>٨ صور طفولة، ١٠ نقاط لكل صح</p></div></div>' +
+    '<div class="paper rcard"><span class="rnum r2">٢</span><div><h3>عارفكم</h3><p>١٠ أسئلة × ٨ بنات، نقطة لكل صح</p></div></div>' +
+    '<p class="small" style="margin-top:10px">بعد النتيجة، إذا حبيتي تكملين: جولة إضافية (١٠ أسئلة)، وبعدها جولة أخيرة (٦ أسئلة). لكل جولة ترتيبها.</p>' +
     '<p class="small" style="margin-top:14px;font-style:italic">الإجابة الصحيحة تظهر بعد كل توقع، وما تقدرين تغيّرين إجابتك بعدها.</p>' +
-    '<p class="small" style="margin-top:6px;font-style:italic;color:var(--sadu-600)">انتبهي: لو وقفتي عن اللعب ١٠ دقايق قبل ما تخلصين، تنمسح لعبتك وتبدين من جديد.</p>' +
+    '<p class="small" style="margin-top:6px;font-style:italic;color:var(--sadu-600)">انتبهي: لو غبتي أكثر من ٥ دقايق وسط اللعب، تطلعين من اللعبة وتنمسح نتيجتك وتكتبين اسمك من جديد.</p>' +
     codeCard() +
     '<div class="bottom"><button class="cta" id="go">يلا نبدأ</button></div>'
   );
@@ -513,11 +519,11 @@ function renderResume(){
   var st = S.state, pr = st.progress, t = st.totals;
   var where, frac;
   var pend = pendingSummary();
-  if (pr.round === 1){ where = 'الجولة الأولى · صورة ' + ar(pr.r1Count + 1) + ' من ' + ar(t.photos); frac = pr.r1Count / t.photos; }
-  else if (pend !== -1){ where = 'الجولة الثانية · ملخص سؤال ' + ar(pend + 1); frac = pr.r2Count / t.predictions; }
-  else if (pr.r2Count === 0){ where = 'خلصت الجولة الأولى · نتيجتك جاهزة'; frac = 0; }
-  else if (introPending() !== -1){ where = PARTS[introPending()].name + ' · جاهزة تبدأ'; frac = pr.r2Count / t.predictions; }
-  else { where = qLabel(pr.questionIndex) + ' · ' + ar(pr.participantIndex + 1) + ' من ' + ar(t.people); frac = pr.r2Count / t.predictions; }
+  if (pr.round === 1){ where = 'الجولة الأولى، صورة ' + ar(pr.r1Count + 1) + ' من ' + ar(t.photos); frac = pr.r1Count / t.photos; }
+  else if (pend !== -1){ where = 'الجولة الثانية، ملخص سؤال ' + ar(pend + 1); frac = pr.r2Count / t.predictions; }
+  else if (pr.r2Count === 0){ where = 'خلصت الجولة الأولى، نتيجتك جاهزة'; frac = 0; }
+  else if (introPending() !== -1){ where = PARTS[introPending()].name + '، جاهزة تبدأ'; frac = pr.r2Count / t.predictions; }
+  else { where = qLabel(pr.questionIndex) + '، ' + ar(pr.participantIndex + 1) + ' من ' + ar(t.people); frac = pr.r2Count / t.predictions; }
   mount(
     '<div class="grow"></div>' +
     '<h1 class="title center">رجعتي يا ' + esc(st.player.name) + '!</h1>' +
@@ -629,7 +635,7 @@ function loadLeaderboard(stage, onMe){
     if (!r.rows.length){ el.innerHTML = '<div class="lb-empty">ما فيه أحد خلّص للحين</div>'; return; }
     el.innerHTML = r.rows.map(function(x){
       return '<div class="r' + (x.me ? ' me' : '') + '"><span class="rk">' + ar(x.rank) + '</span><span class="nm">' + esc(x.name) + (x.me ? ' (أنتِ)' : '') + '</span>' +
-        (stage === 'final' ? '<span class="sub">' + ar(x.r1) + ' · ' + ar(x.r2) + '</span>' : '') +
+        (stage === 'g1' ? '<span class="sub">' + ar(x.r1) + ' + ' + ar(x.r2) + '</span>' : '') +
         '<span class="tot">' + ar(x.score) + '</span></div>';
     }).join('');
     var me = r.rows.filter(function(x){ return x.me; })[0];
@@ -637,20 +643,19 @@ function loadLeaderboard(stage, onMe){
   }).catch(function(){});
 }
 
-// 1i: a heads-up before each عارفكم round. The 26 questions are played as
-// three rounds of 10, 8 and 8 (same order, same scoring; only the screens
-// between them change).
+// 1i: a heads-up before each عارفكم round: the 10 questions that end Game 1,
+// and the extra rounds (10, then the last 6) she can choose to play after.
 function renderIntro2(i){
   i = i || 0;
   var part = PARTS[i], st = S.state;
   var ex = i === 0
     ? 'لكل سؤال، توقعي إجابة كل وحدة من البنات الثمان.'
-    : 'استعدي! ' + ar(part.count) + ' أسئلة جديدة، وتوقعي إجابة كل وحدة من البنات.';
+    : 'جولة إضافية! ' + ar(part.count) + ' أسئلة جديدة، وتوقعي إجابة كل وحدة من البنات.';
   mount(
-    '<div class="intro r2"><div class="body"><p class="k">' + part.name + ' · عارفكم ' + ar(i + 1) + ' من ' + ar(PARTS.length) + '</p><h1 class="big">عارفكم</h1>' +
+    '<div class="intro r2"><div class="body"><p class="k">' + part.name + '</p><h1 class="big">عارفكم</h1>' +
     '<p class="ex">' + ex + '</p>' +
     '<div class="chips"><span class="ans-chip" style="background:var(--em-500)">نعم</span><span class="ans-chip" style="background:var(--sadu-500)">لا</span><span class="ans-chip" style="background:var(--saffron-500);color:var(--ink-900)">ممكن</span></div>' +
-    '<p style="margin-top:14px;font-size:16px">' + ar(part.count) + ' أسئلة · ' + ar(part.count * st.totals.people) + ' توقع · نقطة لكل صح</p>' +
+    '<p style="margin-top:14px;font-size:16px">' + ar(part.count) + ' أسئلة، ' + ar(part.count * st.totals.people) + ' توقع، نقطة لكل صح</p>' +
     (i > 0 ? '<p style="margin-top:6px;font-size:16px;opacity:.85">نقاطك للحين: ' + ar(st.scores.total) + '</p>' : '') +
     '</div>' +
     '<div class="foot"><button class="cta inv turq" id="go">ابدأي ' + part.name + '</button></div></div><div class="band"></div>', 'raw'
@@ -733,7 +738,7 @@ function renderSummary(q){
           : '<span class="res" style="color:var(--sadu-500)">' + LABEL[i.correct] + ' (توقعتي ' + LABEL[i.chosen] + ')</span>';
         return '<div class="r"><span class="av"><img src="' + esc(i.photoUrl) + '" alt=""></span><span class="nm">' + esc(i.name) + '</span>' + res + '</div>';
       }).join('') + '</div></div>' +
-      '<div class="bottom"><button class="cta" id="go">' + (last ? 'النتيجة النهائية' : endOfPart ? 'الجولة التالية' : 'السؤال التالي') + '</button></div>'
+      '<div class="bottom"><button class="cta" id="go">' + (last || endOfPart ? 'شوفي النتيجة' : 'السؤال التالي') + '</button></div>'
     );
     var go = $('#go');
     go.onclick = function(){ go.disabled = true; markSeen(q); advance().then(route).catch(function(e){ handleError(e, function(){ go.disabled = false; }); }); };
@@ -741,22 +746,41 @@ function renderSummary(q){
   }).catch(function(e){ handleError(e, function(){ renderSummary(q); }); });
 }
 
-// 1n
-function renderFinal(){
-  var st = S.state, t = st.totals;
+// 1n: results of the game she just completed (k = 1, 2 or 3), its own
+// leaderboard, tabs for the boards of her earlier games, and the choice to
+// play another round.
+var GAME_LABEL = ['اللعبة الأساسية', 'الجولة الإضافية', 'الجولة الأخيرة'];
+function renderFinal(view){
+  var st = S.state, t = st.totals, k = st.progress.completedGames;
+  view = view || k;
+  var g = view - 1, max = t.games[g].max;
+  var next = k < 3 ? PARTS[k] : null;
   mount(
     '<h1 style="font-size:25px;line-height:1.35">خلصتي! نشوف مين تعرف الثانية أكثر؟</h1>' +
+    (k > 1 ? '<div class="tabs">' + [1,2,3].slice(0, k).map(function(n){
+      return '<button class="tab' + (n === view ? ' on' : '') + '" data-v="' + n + '">' + GAME_LABEL[n - 1] + '</button>';
+    }).join('') + '</div>' : '') +
     '<div class="paper me-card"><div class="rank-disc"><small>ترتيبك</small><b id="myrank">–</b></div>' +
-    '<div class="tot"><b>' + ar(st.scores.total) + '</b> <span class="small">من ' + ar(t.maxScore) + '</span>' +
-    '<p class="small">مين أنا؟ ' + ar(st.scores.r1) + ' · عارفكم ' + ar(st.scores.r2) + '</p></div></div>' +
-    '<p class="lb-h">الترتيب</p>' +
+    '<div class="tot"><b>' + ar(st.scores.games[g]) + '</b> <span class="small">من ' + ar(max) + '</span>' +
+    '<p class="small">' + (view === 1 ? 'مين أنا؟ ' + ar(st.scores.r1) + '، عارفكم ' + ar(st.scores.games[0] - st.scores.r1) : GAME_LABEL[g] + '، ' + ar(PARTS[g].count) + ' أسئلة') + '</p></div></div>' +
+    '<p class="lb-h">ترتيب ' + GAME_LABEL[g] + '</p>' +
     '<div class="scroll"><div class="paper lb" id="lb"><div class="lb-empty">…</div></div></div>' +
-    '<div class="bottom"><button class="cta ghost" id="detail">تفاصيل نتيجتي</button>' + codeLine() + '</div>'
+    '<div class="bottom">' +
+      (next ? '<button class="cta" id="more">' + (k === 1 ? 'العبي جولة إضافية، ١٠ أسئلة' : 'العبي الجولة الأخيرة، ٦ أسئلة') + '</button><div style="height:8px"></div>' : '') +
+      '<button class="cta ghost" id="detail">تفاصيل نتيجتي</button>' + codeLine() +
+    '</div>'
   );
-  function load(){ loadLeaderboard('final', function(me){ var el = $('#myrank'); if (el && me) el.textContent = ar(me.rank); }); }
+  function load(){ loadLeaderboard('g' + view, function(me){ var el = $('#myrank'); if (el && me) el.textContent = ar(me.rank); }); }
   load();
   S.lbTimer = setInterval(load, 15000);
+  $$('.tab').forEach(function(b){ b.onclick = function(){ renderFinal(Number(b.getAttribute('data-v'))); }; });
   $('#detail').onclick = renderBreakdown;
+  var more = $('#more');
+  if (more) more.onclick = function(){
+    more.disabled = true;
+    api('POST','/continue').then(function(r){ S.state = r.state; route(); })
+      .catch(function(e){ more.disabled = false; handleError(e); });
+  };
 }
 
 function renderBreakdown(){

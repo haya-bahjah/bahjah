@@ -476,6 +476,9 @@ model OnaizahPlayer {
   returnCode   String?
   // Wrong codes tried against this name; at 10 the name stops accepting codes.
   resumeFails  Int            @default(0)
+  // The highest game (1-3) she has chosen to play. Game 1 is everyone's;
+  // Games 2 and 3 start only when she taps "play another round".
+  optedGame    Int            @default(1)
   r1Score      Int            @default(0)
   r2Score      Int            @default(0)
   finishedAt   DateTime?
