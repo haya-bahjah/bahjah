@@ -203,6 +203,17 @@ model Room {
   // Null for every ordinary room.
   eventId   String?
   hostId    String
+  // The host's browser, recorded once at creation and never read by the
+  // game. It exists to answer one question we otherwise have to guess at:
+  // which TV engines our hosts actually run. A television's browser engine
+  // is fixed at manufacture -- webOS 22 ships Chromium 87, a 2024 set ships
+  // 108 -- so the oldest engine in real use is what a TV build has to be
+  // compiled down to, and that decision is worth weeks of work in either
+  // direction. Measuring it beats picking a year.
+  //
+  // Truncated by the caller. Null for rooms created before this existed,
+  // and for any caller that has no request to read it from.
+  hostUserAgent String?
   // Cascade: a Room row is just operational metadata (unlike
   // GameHistoryEntry, which is the real persistent history feature), so
   // deleting its host's account deletes the room outright.

@@ -13,6 +13,7 @@ import {
   getRoomSummary,
   isRoomMember,
   joinRoom,
+  normalizeUserAgent,
   RoomError,
   uniqueDisplayName,
 } from './service';
@@ -42,7 +43,13 @@ roomsRouter.post('/', requireAuth, createRoomRateLimit, async (req, res, next) =
     return;
   }
   try {
-    const room = await createRoom(req.userId!, parsed.data.gameType, parsed.data.displayMode ?? 'tv');
+    const room = await createRoom(
+      req.userId!,
+      parsed.data.gameType,
+      parsed.data.displayMode ?? 'tv',
+      null,
+      normalizeUserAgent(req.get('user-agent'))
+    );
     const summary = await getRoomSummary(room.code, await getConnectedUserIds(room.code));
     res.status(201).json({ room: summary });
   } catch (err) {

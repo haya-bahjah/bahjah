@@ -2,7 +2,7 @@ import express, { Router, type NextFunction, type Request, type Response } from 
 import { z } from 'zod';
 import { prisma } from '../../../db/prisma';
 import { requireAuth } from '../../auth/middleware';
-import { createRoom, getRoomSummary, isRoomMember, RoomError } from '../../rooms/service';
+import { createRoom, getRoomSummary, isRoomMember, normalizeUserAgent, RoomError } from '../../rooms/service';
 import { getConnectedUserIds } from '../../rooms/presence';
 import { loadGameState } from '../state';
 import { detailsSchema, MAX_QUESTIONS, problems, type Question } from './model';
@@ -155,7 +155,7 @@ majlisakRouter.post('/games/:id/launch', requireAuth, async (req, res, next) => 
       return;
     }
     if (g.status !== 'published') await prisma.majlisakGame.update({ where: { id: g.id }, data: { status: 'published' } });
-    const room = await createRoom(req.userId!, 'majlisak', 'tv');
+    const room = await createRoom(req.userId!, 'majlisak', 'tv', null, normalizeUserAgent(req.get('user-agent')));
     await saveSession(room.code, {
       gameId: g.id,
       title: g.title,

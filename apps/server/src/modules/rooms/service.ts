@@ -221,11 +221,25 @@ export function resolveDisplayMode(
   return GAMES_WITH_DISPLAY_CHOICE.includes(gameType) ? requested : 'tv';
 }
 
+// A user-agent string is attacker-controlled and unbounded, so it is cut to
+// a length that still identifies an engine. Real ones run to about 200
+// characters; 512 leaves room for the unusual without letting a client write
+// a megabyte into the rooms table.
+const USER_AGENT_MAX_LENGTH = 512;
+
+export function normalizeUserAgent(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, USER_AGENT_MAX_LENGTH);
+}
+
 export async function createRoom(
   hostId: string,
   gameType: GameType,
   requestedDisplayMode: RoomDisplayMode = 'tv',
-  eventId: string | null = null
+  eventId: string | null = null,
+  hostUserAgent: string | null = null
 ) {
   const displayMode = resolveDisplayMode(gameType, requestedDisplayMode, eventId);
   const code = await generateUniqueRoomCode(async (candidate) => {
@@ -240,6 +254,7 @@ export async function createRoom(
       displayMode,
       eventId,
       hostId,
+      hostUserAgent,
       members: { create: { userId: hostId, isHost: true } },
     },
   });
