@@ -67,7 +67,8 @@ h1,h2,h3,p{margin:0}
 
 /* lobby */
 .hero{width:200px;height:250px;margin:14px auto 12px;border-radius:var(--arch);border:3px solid var(--sadu-500);overflow:hidden;background:var(--sand-200);flex:none}
-.hero img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;display:block}
+/* The watercolour is landscape; the arch crops it to the street and the tower. */
+.hero img{width:100%;height:100%;object-fit:cover;object-position:62% 50%;display:block}
 .field label{display:block;font-weight:700;margin:18px 0 6px}
 .input{width:100%;height:50px;border-radius:6px;border:1.5px solid var(--border);background:var(--sand-50);padding:0 14px;font-size:18px;outline:none}
 .input:focus{border-color:var(--turq-500);box-shadow:0 0 0 2px var(--turq-100)}
@@ -346,7 +347,7 @@ function renderClosed(){
 // 1a / 1b
 function renderLobby(info){
   mount(
-    '<div class="hero"><img src="/assets/onaizah/clock-tower.jpg" alt="برج ساعة عنيزة"></div>' +
+    '<div class="hero"><img src="/assets/onaizah/unaizah-watercolor.jpg" alt="لوحة مائية لحي قديم في عنيزة"></div>' +
     '<h1 class="title center">عارفكم: رحلة عنيزة</h1>' +
     '<p class="center muted">هلا والله! تعالي نشوف مين تعرف المجموعة أكثر.</p>' +
     '<form id="join" class="field" autocomplete="off" novalidate>' +
