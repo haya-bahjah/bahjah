@@ -23,6 +23,7 @@ import { loadPromptBank } from './modules/games/knowsYouBest/promptBank';
 import { mafiaRouter } from './modules/games/mafia/routes';
 import { registerEngines } from './modules/games/registerEngines';
 import { saudiHomeRouter } from './modules/games/saudiHome/routes';
+import { onaizahRouter } from './modules/games/onaizah/routes';
 import { triviaRouter } from './modules/games/trivia/routes';
 import { loadQuestionBank } from './modules/games/trivia/questionBank';
 import { purgeExpiredResetTokens } from './modules/auth/service';
@@ -120,6 +121,7 @@ app.use('/api/games/fabrication', fabricationRouter);
 app.use('/api/games/auction', auctionRouter);
 app.use('/api/games/insan-hayawan-jamad', ihjRouter);
 app.use('/api/games/saudi-home', saudiHomeRouter);
+app.use('/api/games/onaizah', onaizahRouter);
 app.use('/api/games', historyRouter);
 app.use('/api/games', dashboardRouter);
 app.use('/api/payments', paymentsRouter);
@@ -197,6 +199,13 @@ app.get('/j/:code', async (req, res) => {
 });
 // A private event's link, bahjah.com/event/<key>. One page serves every event:
 // it reads the key off the path and asks /api/events whether it is live.
+// عارفكم: رحلة عنيزة, a private custom game with a page of its own
+// (modules/games/onaizah). Registered before the generic event route so it
+// wins; noindex rides on the header as well as the page's own meta tag.
+app.get('/event/onaizah2026', (_req, res) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.sendFile(path.join(webDir, 'onaizah.html'));
+});
 app.get('/event/:linkKey', (_req, res) => res.sendFile(path.join(webDir, 'event.html')));
 // Join any game by typing its code, for a phone that cannot scan the QR code.
 app.get('/play', (_req, res) => res.sendFile(path.join(webDir, 'play.html')));
