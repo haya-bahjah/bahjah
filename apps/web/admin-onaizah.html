@@ -52,7 +52,8 @@ input{font-family:inherit;font-size:16px;width:100%;height:44px;border-radius:6p
     <button id="refresh">تحديث</button>
   </div>
   <div class="panel" id="players"></div>
-  <p class="muted" style="margin-top:12px">حذف لاعبة يمسح كل إجاباتها ونقاطها نهائياً، وجوالها يرجع لصفحة الدخول.</p>
+  <p class="muted" style="margin-top:12px">رمز الرجوع: لو لاعبة فتحت الرابط من متصفح أو جوال ثاني، تكتب اسمها وهالرمز وتكمل لعبتها. لو نسته، اقريه لها من هنا.</p>
+  <p class="muted" style="margin-top:6px">حذف لاعبة يمسح كل إجاباتها ونقاطها نهائياً، وجوالها يرجع لصفحة الدخول.</p>
 </main>
 
 <script src="assets/session.js"></script>
@@ -85,15 +86,25 @@ function render(d){
   var el = document.getElementById('players');
   if (!d.players.length){ el.innerHTML = '<div class="empty">ما انضمت أي لاعبة للحين.</div>'; return; }
   var rows = d.players.slice().sort(function(a,b){ return b.total - a.total; });
-  el.innerHTML = '<table><thead><tr><th>الاسم</th><th>الحالة</th><th class="num">مين أنا؟</th><th class="num">عارفكم</th><th class="num">المجموع</th><th class="num">الإجابات</th><th>آخر نشاط</th><th></th></tr></thead><tbody>' +
+  el.innerHTML = '<table><thead><tr><th>الاسم</th><th>الحالة</th><th class="num">مين أنا؟</th><th class="num">عارفكم</th><th class="num">المجموع</th><th class="num">الإجابات</th><th class="num">رمز الرجوع</th><th>آخر نشاط</th><th></th></tr></thead><tbody>' +
     rows.map(function(p){
       return '<tr><td>' + esc(p.name) + '</td>' +
         '<td><span class="tag' + (p.finished ? ' done' : '') + '">' + (p.finished ? 'خلّصت' : 'تلعب') + '</span></td>' +
         '<td class="num">' + ar(p.r1) + '</td><td class="num">' + ar(p.r2) + '</td><td class="num"><b>' + ar(p.total) + '</b></td>' +
         '<td class="num">' + ar(p.answered) + ' / ' + ar(d.totals.answers) + '</td>' +
+        '<td class="num">' + (p.returnCode ? '<b>' + ar(p.returnCode) + '</b>' : '–') + (p.locked ? ' <button class="unlock" data-id="' + esc(p.id) + '">فك القفل</button>' : '') + '</td>' +
         '<td>' + ago(p.lastActiveAt) + '</td>' +
         '<td><button class="danger" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '">حذف</button></td></tr>';
     }).join('') + '</tbody></table>';
+  // A name locked after too many wrong return codes accepts its code again.
+  Array.prototype.forEach.call(el.querySelectorAll('button.unlock'), function(b){
+    b.onclick = function(){
+      b.disabled = true;
+      fetch('/api/games/onaizah/admin/players/' + encodeURIComponent(b.getAttribute('data-id')) + '/unlock', { method:'POST', headers: BahjahAdminPortal.authHeader() })
+        .then(function(r){ if (!r.ok) throw new Error(); load(); })
+        .catch(function(){ b.disabled = false; alert('ما قدرنا نفك القفل، جرّبي مرة ثانية.'); });
+    };
+  });
   Array.prototype.forEach.call(el.querySelectorAll('button.danger'), function(b){
     b.onclick = function(){
       if (!confirm('حذف «' + b.getAttribute('data-name') + '» وكل إجاباتها؟')) return;
