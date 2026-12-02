@@ -660,7 +660,17 @@ function renderIntro2(i){
     '</div>' +
     '<div class="foot"><button class="cta inv turq" id="go">ابدأي ' + part.name + '</button></div></div><div class="band"></div>', 'raw'
   );
-  $('#go').onclick = function(){ markIntro(i); renderPredict(); };
+  var go = $('#go');
+  go.onclick = function(){
+    // An extra round starts here: this is the tap that opts her in.
+    if (S.state.progress.round === 'end'){
+      go.disabled = true;
+      api('POST','/continue').then(function(r){ S.state = r.state; markIntro(i); renderPredict(); })
+        .catch(function(e){ go.disabled = false; handleError(e); });
+      return;
+    }
+    markIntro(i); renderPredict();
+  };
 }
 
 // 1j -> 1k / 1l
@@ -775,12 +785,10 @@ function renderFinal(view){
   S.lbTimer = setInterval(load, 15000);
   $$('.tab').forEach(function(b){ b.onclick = function(){ renderFinal(Number(b.getAttribute('data-v'))); }; });
   $('#detail').onclick = renderBreakdown;
+  // Only shows the next round's heads-up. She is not counted as playing it
+  // (and so not at risk from the 5-minute rule) until she taps "ابدأي" there.
   var more = $('#more');
-  if (more) more.onclick = function(){
-    more.disabled = true;
-    api('POST','/continue').then(function(r){ S.state = r.state; route(); })
-      .catch(function(e){ more.disabled = false; handleError(e); });
-  };
+  if (more) more.onclick = function(){ renderIntro2(k); };
 }
 
 function renderBreakdown(){
