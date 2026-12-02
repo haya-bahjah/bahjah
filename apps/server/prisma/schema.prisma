@@ -468,6 +468,14 @@ model OnaizahPlayer {
   // lower-cased, Arabic letter variants unified), so "سارة" and "ساره " clash.
   nameKey      String
   tokenHash    String         @unique
+  // A 4-digit code shown to the player when she joins. With her name it gets
+  // her back into her game from another browser or phone (e.g. she opened
+  // the link in WhatsApp, then in Safari). Stored as-is so the admin page can
+  // read it out to someone who forgot it; it guards nothing more valuable
+  // than one player's place in a party game.
+  returnCode   String?
+  // Wrong codes tried against this name; at 10 the name stops accepting codes.
+  resumeFails  Int            @default(0)
   r1Score      Int            @default(0)
   r2Score      Int            @default(0)
   finishedAt   DateTime?
