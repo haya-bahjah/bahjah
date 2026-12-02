@@ -41,3 +41,10 @@ export const guestNameSchema = z.object({
 });
 
 export type GuestNameInput = z.infer<typeof guestNameSchema>;
+
+// The host swapping a lobby's game. Shares createRoomSchema's list rather
+// than accepting any string: a room whose gameType is not a game has no
+// engine, and would fail at Start rather than here.
+export const changeRoomGameSchema = createRoomSchema.pick({ gameType: true });
+
+export type ChangeRoomGameInput = z.infer<typeof changeRoomGameSchema>;

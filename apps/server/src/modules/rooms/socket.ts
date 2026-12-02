@@ -10,7 +10,7 @@ import {
 } from '../auth/jwt';
 import { prisma } from '../../db/prisma';
 import { avatarSchema } from '../auth/validation';
-import { guestNameSchema } from './validation';
+import { changeRoomGameSchema, guestNameSchema } from './validation';
 import { settleBots } from '../games/bots';
 import { defaultMafiaConfig, getMafiaRoomConfig, saveMafiaRoomConfig } from '../games/mafia/config';
 import { GameActionError, getGameEngine, type GameEngineContext } from '../games/engine';
@@ -21,6 +21,7 @@ import { clearGameState, loadGameState, saveGameState } from '../games/state';
 import { fromPrismaGameType } from './mappers';
 import { getConnectedUserIds, markConnected, markDisconnected } from './presence';
 import {
+  changeRoomGame,
   endRoom,
   getRoomSummary,
   isRoomMember,
@@ -512,6 +513,39 @@ export function registerRoomSocketHandlers(io: Server): void {
           // No engine.cleanup() here on purpose -- that would wipe trivia's
           // saved category/difficulty/custom-question config, which a
           // replay should keep. Only the ephemeral game state clears.
+          const summary = await getRoomSummary(joinedCode, await getConnectedUserIds(joinedCode));
+          io.to(joinedCode).emit('room:update', summary);
+        } catch (err) {
+          emitError(socket, err);
+        }
+      })
+    );
+
+    // The host choosing a different game without dissolving the room.
+    //
+    // The answer goes out as an ordinary room:update rather than an event of
+    // its own. room:update already carries the room's gameType, so the
+    // lobby pages act on the room's STATE rather than on having been present
+    // for a message -- a phone that was locked or out of signal during the
+    // switch still lands in the right place on its next update, where a
+    // one-shot event would have left it on the old game's page.
+    socket.on(
+      'room:change-game',
+      withRateLimit(async (payload: { gameType?: unknown }) => {
+        if (!joinedCode) {
+          socket.emit('room:error', { code: 'NOT_IN_ROOM', message: 'Join a room first.' });
+          return;
+        }
+        const parsed = changeRoomGameSchema.safeParse(payload);
+        if (!parsed.success) {
+          socket.emit('room:error', {
+            code: 'VALIDATION_ERROR',
+            message: parsed.error.issues[0]?.message ?? 'Pick a game.',
+          });
+          return;
+        }
+        try {
+          await changeRoomGame(userId, joinedCode, parsed.data.gameType);
           const summary = await getRoomSummary(joinedCode, await getConnectedUserIds(joinedCode));
           io.to(joinedCode).emit('room:update', summary);
         } catch (err) {

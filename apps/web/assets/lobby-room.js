@@ -498,6 +498,20 @@
       latestRoom = room;
       const mine = room.members.find((m) => m.userId === me.id);
       myReady = Boolean(mine && mine.isReady);
+      // The host swapped the room's game while we were sitting here. The
+      // same bounce proceedWithRoom does on load, which only ran before the
+      // socket existed -- without it this phone stays on the trivia lobby
+      // showing a Mafia room, which is the "stuck on the previous page"
+      // failure in a new costume.
+      //
+      // Driven by the room's own state rather than a one-shot event on
+      // purpose: a phone that was locked or out of signal during the change
+      // still lands in the right place, because the next room:update it
+      // receives carries the answer.
+      if (room.gameType !== gameType) {
+        window.location.href = `${room.gameType}-lobby.html?code=${encodeURIComponent(code)}`;
+        return;
+      }
       if (room.status !== 'lobby') {
         if (staysOnLobby(room)) {
           // Stay put -- swap from the waiting-room view to the host

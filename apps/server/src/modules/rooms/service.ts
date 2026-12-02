@@ -10,6 +10,9 @@ import {
 import type { GameType as PrismaGameType, RoomDisplayMode } from '@prisma/client';
 import { prisma } from '../../db/prisma';
 import { generateUniqueRoomCode } from './codes';
+import { gameScopedRoomKeys } from './roomSweeper';
+import { clearSchedule } from '../games/scheduler';
+import { redis } from '../../db/redis';
 import { getGameEngine } from '../games/engine';
 import { computeAccess } from '../payments/access';
 import { getEventById } from '../events/registry';
@@ -552,6 +555,79 @@ export async function restartRoom(userId: string, code: string) {
     prisma.roomMember.updateMany({ where: { roomId: room.id }, data: { isReady: false } }),
   ]);
   return room;
+}
+
+// Swap the game a room is playing without making everybody scan again.
+//
+// A room's game was fixed at creation, so "let's play something else" meant
+// a new room, a new code, and every phone in the house scanning a fresh QR
+// between games. The room and its players are perfectly good; only the game
+// needs to change. So the host picks a new one, the server moves the room,
+// and the phones follow -- see rooms/socket.ts for the broadcast, which is
+// what the lobby pages act on.
+//
+// Only from the lobby. Changing the game under a running one would discard
+// a game in progress for everyone in it; a host who wants that ends the game
+// first, which is already a deliberate act with its own button.
+export async function changeRoomGame(userId: string, code: string, gameType: GameType) {
+  const room = await prisma.room.findUnique({ where: { code } });
+  if (!room) {
+    throw new RoomError('ROOM_NOT_FOUND', 'No room with that code.', 404);
+  }
+  if (room.hostId !== userId) {
+    throw new RoomError('NOT_HOST', 'Only the host can change the game.', 403);
+  }
+  if (room.status !== 'lobby') {
+    throw new RoomError('INVALID_STATUS', 'End the current game before choosing another.', 409);
+  }
+  // An event room exists to play one game -- that is what the link is for,
+  // and its question list and player cap come with it.
+  if (room.eventId) {
+    throw new RoomError('EVENT_ROOM', 'An event room plays the game its link was made for.', 409);
+  }
+  const current = fromPrismaGameType(room.gameType);
+  if (current === gameType) return room;
+
+  // Games disagree about how many people they take: trivia seats 150, Knows
+  // You Best twelve. Switching a full trivia room into Knows You Best would
+  // leave a room that cannot start and has no way to shed anybody, so it is
+  // refused here with the number rather than discovered at Start.
+  const members = await prisma.roomMember.findMany({
+    where: { roomId: room.id },
+    select: { userId: true, isHost: true },
+  });
+  const displayMode = resolveDisplayMode(gameType, room.displayMode, null);
+  const players = playableRoomMembers(members, gameType, displayMode).length;
+  const limits = roomPlayerLimits(gameType, null);
+  if (players > limits.max) {
+    throw new RoomError(
+      'TOO_MANY_PLAYERS',
+      `That game takes at most ${limits.max} players and this room has ${players}.`,
+      409
+    );
+  }
+
+  // The previous game's state and its per-room config go with it. Presence
+  // stays: the room keeps its players, which is the entire point.
+  await clearSchedule(code);
+  const cleanup = redis.pipeline();
+  for (const key of gameScopedRoomKeys(code)) cleanup.del(key);
+  await cleanup.exec();
+
+  const [updated] = await prisma.$transaction([
+    prisma.room.update({
+      where: { id: room.id },
+      // displayMode is re-resolved rather than carried over: it decides
+      // whether the creator is a player, and TV_ONLY_GAMES pins it for some
+      // games. Keeping the old answer would seat a host who should be a
+      // screen, or vice versa.
+      data: { gameType: toPrismaGameType(gameType), displayMode },
+    }),
+    // Ready is an answer to "are you ready for THIS game". It is not an
+    // answer to the next one.
+    prisma.roomMember.updateMany({ where: { roomId: room.id }, data: { isReady: false } }),
+  ]);
+  return updated;
 }
 
 export async function setReady(userId: string, code: string, isReady: boolean) {

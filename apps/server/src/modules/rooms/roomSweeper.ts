@@ -91,6 +91,18 @@ const roomKeys = (code: string) => [
   emptySinceKey(code),
 ];
 
+// The same keys, minus the two that describe the ROOM rather than the game
+// being played in it: presence is who is connected right now, and the
+// empty-since mark is the sweeper's own bookkeeping. Both have to survive a
+// room swapping one game for another, since the room and its players do.
+//
+// Derived from roomKeys rather than written out again, so the two can never
+// drift -- the whole point of the check that guards that list.
+export function gameScopedRoomKeys(code: string): string[] {
+  const keep = new Set([`bahjah:presence:${code}`, emptySinceKey(code)]);
+  return roomKeys(code).filter((key) => !keep.has(key));
+}
+
 export async function sweepAbandonedRooms(now = Date.now()): Promise<number> {
   const open = await prisma.room.findMany({
     where: { status: { in: ['lobby', 'in_progress'] } },
