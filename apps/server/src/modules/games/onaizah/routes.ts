@@ -37,6 +37,24 @@ import {
 export const onaizahRouter = Router();
 
 const PEOPLE = PARTICIPANT_ORDER.length;
+
+// The client's rule: a player who has not finished and has been inactive for
+// 10 minutes is removed (answers and score deleted) and starts over. Finished
+// players are never removed, so the final leaderboard keeps its scores.
+export const IDLE_MS = 10 * 60 * 1000;
+
+export async function purgeIdlePlayers(): Promise<number> {
+  const { count } = await prisma.onaizahPlayer.deleteMany({
+    where: { gameId: GAME_ID, finishedAt: null, lastActiveAt: { lt: new Date(Date.now() - IDLE_MS) } },
+  });
+  return count;
+}
+
+// Swept every minute so an abandoned game leaves the "between rounds"
+// leaderboard and frees her name without waiting for her to come back.
+setInterval(() => {
+  purgeIdlePlayers().catch((e) => console.error('onaizah: idle purge failed', e));
+}, 60_000).unref();
 const photoDir = path.resolve(__dirname, '../../../../data/onaizah');
 
 // Generous: everybody at the gathering shares one WiFi address.
@@ -93,8 +111,19 @@ async function requirePlayer(req: PlayerRequest, res: Response, next: NextFuncti
   const token = header?.startsWith('Bearer ') ? header.slice(7) : '';
   if (!token || token.length > 100) return err(res, 401, 'NO_SESSION', 'سجّلي دخولك من جديد.');
   try {
-    const player = await prisma.onaizahPlayer.findUnique({ where: { tokenHash: hashToken(token) } });
+    let player = await prisma.onaizahPlayer.findUnique({ where: { tokenHash: hashToken(token) } });
     if (!player || player.gameId !== GAME_ID) return err(res, 401, 'NO_SESSION', 'سجّلي دخولك من جديد.');
+    // Idle too long and not finished: her game is removed and she starts
+    // over (the sweep below does the same for players who never come back).
+    if (!player.finishedAt && Date.now() - player.lastActiveAt.getTime() > IDLE_MS) {
+      await prisma.onaizahPlayer.deleteMany({ where: { id: player.id } });
+      return err(res, 401, 'EXPIRED', 'انتهت لعبتك لأنك ما لعبتي آخر ١٠ دقايق. تقدرين تبدين من جديد.');
+    }
+    // Any request from her open page counts as activity (including the
+    // leaderboard's own refresh), written at most every 30 seconds.
+    if (Date.now() - player.lastActiveAt.getTime() > 30_000) {
+      player = await prisma.onaizahPlayer.update({ where: { id: player.id }, data: { lastActiveAt: new Date() } });
+    }
     req.player = player;
     next();
   } catch (e) {
@@ -161,7 +190,10 @@ const isUniqueViolation = (e: unknown) =>
 onaizahRouter.get('/info', async (_req, res, next) => {
   try {
     if (!GAME_OPEN) return res.json({ open: false, title: TITLE });
-    const playerCount = await prisma.onaizahPlayer.count({ where: { gameId: GAME_ID } });
+    // Active in the last 10 minutes only (the client's choice).
+    const playerCount = await prisma.onaizahPlayer.count({
+      where: { gameId: GAME_ID, lastActiveAt: { gte: new Date(Date.now() - IDLE_MS) } },
+    });
     res.json({ open: true, title: TITLE, playerCount });
   } catch (e) {
     next(e);
@@ -200,6 +232,10 @@ onaizahRouter.post('/resume', requireOpen, joinRateLimit, async (req, res, next)
   try {
     const player = await prisma.onaizahPlayer.findUnique({ where: { gameId_nameKey: { gameId: GAME_ID, nameKey: key } } });
     if (!player || !player.returnCode) return err(res, 400, 'BAD_CODE', 'الاسم أو الرمز غير صحيح.');
+    if (!player.finishedAt && Date.now() - player.lastActiveAt.getTime() > IDLE_MS) {
+      await prisma.onaizahPlayer.deleteMany({ where: { id: player.id } });
+      return err(res, 400, 'EXPIRED', 'انتهت لعبتك لأنك ما لعبتي آخر ١٠ دقايق. ابدئي من جديد بنفس الاسم.');
+    }
     if (player.resumeFails >= MAX_RESUME_FAILS) {
       return err(res, 429, 'LOCKED', 'محاولات كثيرة لهذا الاسم. كلّمي المشرفة تساعدك.');
     }

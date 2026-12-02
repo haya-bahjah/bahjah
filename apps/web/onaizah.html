@@ -327,7 +327,12 @@ function toast(msg){
 // the server already has means this tab is behind, so catch up; anything
 // else is a network hiccup the player can simply retry.
 function handleError(e, retry){
-  if (e.status === 401){ setToken(null); return renderLobby(); }
+  // Signed out: idle for 10 minutes (her game was removed) or removed by the
+  // admin. Either way she starts again from the name screen.
+  if (e.status === 401){
+    setToken(null);
+    return renderLobby(null, e.code === 'EXPIRED' ? e.message : 'انتهت لعبتك (ما فيه نشاط آخر ١٠ دقايق). تقدرين تبدين من جديد.');
+  }
   if (e.status === 410) return renderClosed();
   if (e.status === 409 && e.code === 'OUT_OF_SYNC') return refresh().then(route);
   toast('صار خلل بالاتصال، جرّبي مرة ثانية');
@@ -409,7 +414,7 @@ function renderClosed(){
 }
 
 // 1a / 1b
-function renderLobby(info){
+function renderLobby(info, notice){
   mount(
     '<div class="lobby-hero"><img src="/assets/onaizah/qassim-oasis.gif" alt="لوحة مائية لواحة في القصيم"></div>' +
     '<div class="band"></div>' +
@@ -419,7 +424,7 @@ function renderLobby(info){
     '<form id="join" class="field" autocomplete="off" novalidate>' +
       '<label for="nm">اسمك في اللعبة</label>' +
       '<input class="input" id="nm" maxlength="24" placeholder="مثلاً: نورة" enterkeyhint="go">' +
-      '<div id="nerr"></div>' +
+      '<div id="nerr">' + (notice ? '<div class="err">' + ICON.info + esc(notice) + '</div>' : '') + '</div>' +
     '</form>' +
     '<div class="bottom"><button class="cta" id="go" form="join" type="submit" disabled>ابدأي اللعب</button>' +
     '<div class="count" id="count"></div></div>' +
@@ -431,6 +436,7 @@ function renderLobby(info){
     el.textContent = !n ? '' : n === 1 ? 'انضمت لاعبة وحدة' : n === 2 ? 'انضمت لاعبتين' : n <= 10 ? 'انضمت ' + ar(n) + ' لاعبات' : 'انضمت ' + ar(n) + ' لاعبة';
   }
   if (info) showCount(info.playerCount);
+  else api('GET','/info').then(function(i){ showCount(i.playerCount); }).catch(function(){});
   S.countTimer = setInterval(function(){ api('GET','/info').then(function(i){ showCount(i.playerCount); }).catch(function(){}); }, 10000);
   input.addEventListener('input', function(){ input.classList.remove('bad'); nerr.innerHTML=''; go.disabled = !input.value.trim(); });
   $('#join').addEventListener('submit', function(ev){
@@ -495,6 +501,7 @@ function renderInstructions(){
     '<div class="paper rcard"><span class="rnum r1">١</span><div><h3>مين أنا؟</h3><p>٨ صور طفولة · ١٠ نقاط لكل صح</p></div></div>' +
     '<div class="paper rcard"><span class="rnum r2">٢</span><div><h3>عارفكم</h3><p>٣ جولات: ١٠ + ٨ + ٨ أسئلة × ٨ بنات · نقطة لكل صح</p></div></div>' +
     '<p class="small" style="margin-top:14px;font-style:italic">الإجابة الصحيحة تظهر بعد كل توقع، وما تقدرين تغيّرين إجابتك بعدها.</p>' +
+    '<p class="small" style="margin-top:6px;font-style:italic;color:var(--sadu-600)">انتبهي: لو وقفتي عن اللعب ١٠ دقايق قبل ما تخلصين، تنمسح لعبتك وتبدين من جديد.</p>' +
     codeCard() +
     '<div class="bottom"><button class="cta" id="go">يلا نبدأ</button></div>'
   );
