@@ -520,3 +520,45 @@ model MajlisakNote {
 
   @@index([gameId])
 }
+
+// عارفكم: رحلة عنيزة -- the private custom game at bahjah.com/event/onaizah2026
+// (content in modules/games/onaizah/content.ts). Players have no Bahjah
+// account: a display name and a random session token, stored hashed.
+model OnaizahPlayer {
+  id           String         @id @default(uuid())
+  gameId       String
+  displayName  String
+  // The name folded for comparison (trimmed, whitespace collapsed,
+  // lower-cased, Arabic letter variants unified), so "سارة" and "ساره " clash.
+  nameKey      String
+  tokenHash    String         @unique
+  r1Score      Int            @default(0)
+  r2Score      Int            @default(0)
+  finishedAt   DateTime?
+  createdAt    DateTime       @default(now())
+  lastActiveAt DateTime       @default(now())
+  guesses      OnaizahGuess[]
+
+  @@unique([gameId, nameKey])
+}
+
+model OnaizahGuess {
+  id            String        @id @default(uuid())
+  playerId      String
+  player        OnaizahPlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  // 1 = مين أنا؟ (photo), 2 = عارفكم (prediction)
+  round         Int
+  // 0-based question index for round 2; -1 for round 1, so the unique
+  // constraint below holds there too (Postgres treats NULLs as distinct).
+  questionIndex Int
+  // Round 1: the participant whose photo was shown. Round 2: the participant
+  // being predicted.
+  participantId String
+  // Round 1: the participant id the player picked. Round 2: YES / NO / MAYBE.
+  selected      String
+  isCorrect     Boolean
+  points        Int
+  submittedAt   DateTime      @default(now())
+
+  @@unique([playerId, round, questionIndex, participantId])
+}
