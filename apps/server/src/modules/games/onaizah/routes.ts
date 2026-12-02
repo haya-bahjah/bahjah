@@ -45,16 +45,26 @@ export const IDLE_MS = 10 * 60 * 1000;
 
 export async function purgeIdlePlayers(): Promise<number> {
   const { count } = await prisma.onaizahPlayer.deleteMany({
-    where: { gameId: GAME_ID, finishedAt: null, lastActiveAt: { lt: new Date(Date.now() - IDLE_MS) } },
+    where: {
+      OR: [
+        { gameId: GAME_ID, finishedAt: null, lastActiveAt: { lt: new Date(Date.now() - IDLE_MS) } },
+        // Players from a cleared game (an earlier GAME_ID) are deleted
+        // outright, with their answers.
+        { gameId: { not: GAME_ID } },
+      ],
+    },
   });
   return count;
 }
 
 // Swept every minute so an abandoned game leaves the "between rounds"
 // leaderboard and frees her name without waiting for her to come back.
-setInterval(() => {
+const runPurge = () => {
   purgeIdlePlayers().catch((e) => console.error('onaizah: idle purge failed', e));
-}, 60_000).unref();
+};
+setInterval(runPurge, 60_000).unref();
+// Once shortly after boot too, so a cleared game is empty as soon as a deploy lands.
+setTimeout(runPurge, 10_000).unref();
 const photoDir = path.resolve(__dirname, '../../../../data/onaizah');
 
 // Generous: everybody at the gathering shares one WiFi address.
