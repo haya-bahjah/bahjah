@@ -1,6 +1,6 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomInt } from 'crypto';
 import path from 'path';
 import { z } from 'zod';
 import { prisma } from '../../../db/prisma';
@@ -143,7 +143,7 @@ async function stateFor(player: Player) {
 
   return {
     title: TITLE,
-    player: { id: player.id, name: player.displayName },
+    player: { id: player.id, name: player.displayName, returnCode: player.returnCode },
     scores: scoresOf(player),
     // Names only. Which photo is whose is never sent ahead of a guess.
     participants: PARTICIPANTS.map((p) => ({ id: p.id, name: p.name })),
@@ -179,6 +179,45 @@ onaizahRouter.get('/photo/:key', requireOpen, (req, res) => {
 
 const joinSchema = z.object({ name: z.string() });
 
+// Typed codes may come in Arabic-Indic or Persian digits; compare as ASCII.
+const asciiDigits = (s: string) =>
+  s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/\D/g, '');
+
+const MAX_RESUME_FAILS = 10;
+const resumeSchema = z.object({ name: z.string().max(100), code: z.string().max(20) });
+
+// "I already joined on another browser": name + return code hands the player a
+// fresh session for her existing game. The old browser is signed out (its
+// token no longer matches) and lands back on the name screen.
+//
+// Four digits is a small space, so guessing is capped twice over: per address
+// (joinRateLimit, shared with /join) and per name (MAX_RESUME_FAILS).
+onaizahRouter.post('/resume', requireOpen, joinRateLimit, async (req, res, next) => {
+  const parsed = resumeSchema.safeParse(req.body);
+  if (!parsed.success) return err(res, 400, 'BAD_CODE', 'الاسم أو الرمز غير صحيح.');
+  const key = nameKey(cleanName(parsed.data.name));
+  const code = asciiDigits(parsed.data.code);
+  try {
+    const player = await prisma.onaizahPlayer.findUnique({ where: { gameId_nameKey: { gameId: GAME_ID, nameKey: key } } });
+    if (!player || !player.returnCode) return err(res, 400, 'BAD_CODE', 'الاسم أو الرمز غير صحيح.');
+    if (player.resumeFails >= MAX_RESUME_FAILS) {
+      return err(res, 429, 'LOCKED', 'محاولات كثيرة لهذا الاسم. كلّمي المشرفة تساعدك.');
+    }
+    if (code !== player.returnCode) {
+      await prisma.onaizahPlayer.update({ where: { id: player.id }, data: { resumeFails: { increment: 1 } } });
+      return err(res, 400, 'BAD_CODE', 'الاسم أو الرمز غير صحيح.');
+    }
+    const token = randomBytes(24).toString('base64url');
+    const updated = await prisma.onaizahPlayer.update({
+      where: { id: player.id },
+      data: { tokenHash: hashToken(token), resumeFails: 0, lastActiveAt: new Date() },
+    });
+    res.json({ token, state: await stateFor(updated) });
+  } catch (e) {
+    next(e);
+  }
+});
+
 onaizahRouter.post('/join', requireOpen, joinRateLimit, async (req, res, next) => {
   const parsed = joinSchema.safeParse(req.body);
   const name = parsed.success ? cleanName(parsed.data.name) : '';
@@ -188,7 +227,13 @@ onaizahRouter.post('/join', requireOpen, joinRateLimit, async (req, res, next) =
   const token = randomBytes(24).toString('base64url');
   try {
     const player = await prisma.onaizahPlayer.create({
-      data: { gameId: GAME_ID, displayName: name, nameKey: key, tokenHash: hashToken(token) },
+      data: {
+        gameId: GAME_ID,
+        displayName: name,
+        nameKey: key,
+        tokenHash: hashToken(token),
+        returnCode: String(randomInt(1000, 10000)),
+      },
     });
     res.status(201).json({ token, state: await stateFor(player) });
   } catch (e) {
@@ -415,6 +460,8 @@ onaizahRouter.get('/admin/players', requireAdmin, async (_req, res, next) => {
         finishedAt: true,
         createdAt: true,
         lastActiveAt: true,
+        returnCode: true,
+        resumeFails: true,
         _count: { select: { guesses: true } },
       },
       orderBy: { createdAt: 'asc' },
@@ -429,11 +476,24 @@ onaizahRouter.get('/admin/players', requireAdmin, async (_req, res, next) => {
         r2: p.r2Score,
         total: p.r1Score + p.r2Score,
         answered: p._count.guesses,
+        returnCode: p.returnCode,
+        locked: p.resumeFails >= MAX_RESUME_FAILS,
         finished: Boolean(p.finishedAt),
         createdAt: p.createdAt,
         lastActiveAt: p.lastActiveAt,
       })),
     });
+  } catch (e) {
+    next(e);
+  }
+});
+
+// Lets a name that hit the wrong-code limit accept its return code again.
+onaizahRouter.post('/admin/players/:id/unlock', requireAdmin, async (req, res, next) => {
+  try {
+    const { count } = await prisma.onaizahPlayer.updateMany({ where: { id: String(req.params.id), gameId: GAME_ID }, data: { resumeFails: 0 } });
+    if (!count) return err(res, 404, 'NOT_FOUND', 'No such player.');
+    res.json({ unlocked: true });
   } catch (e) {
     next(e);
   }

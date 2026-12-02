@@ -35,7 +35,7 @@
 html,body{margin:0;padding:0}
 body{background:var(--sand-200);color:var(--ink-900);font-family:'Amiri',serif;font-size:17px;line-height:1.6;min-height:100dvh;overflow-x:hidden}
 button,input{font-family:inherit;color:inherit}
-.app{position:relative;max-width:430px;min-height:100dvh;margin:0 auto;background:var(--sand-100);display:flex;flex-direction:column;overflow:hidden}
+.app{position:relative;max-width:430px;min-height:100dvh;margin:0 auto;background:var(--sand-100);display:flex;flex-direction:column;overflow:hidden;overflow:clip}
 @media (min-width:600px){.app{box-shadow:0 0 0 1px var(--border-subtle),0 20px 60px -30px rgba(43,28,19,.45)}}
 .band{height:8px;background:var(--sadu-band);flex:none}
 .screen{flex:1;display:flex;flex-direction:column;padding:16px 20px calc(24px + env(safe-area-inset-bottom));min-height:0;animation:in .24s var(--ease)}
@@ -54,6 +54,19 @@ h1,h2,h3,p{margin:0}
 .cta.inv.turq{color:var(--turq-700)}
 .cta.ghost{background:var(--sand-50);color:var(--ink-900);border:1.5px solid var(--border);box-shadow:none}
 .bottom{margin-top:auto;padding-top:16px}
+/* The reveal's "next" button stays on screen on short phones. */
+.sticky-next{position:sticky;bottom:0;margin:0 -20px;padding:10px 20px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--sand-100) 75%,rgba(244,233,214,0))}
+/* return code */
+.codecard{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-top:12px;border:1.5px dashed var(--saffron-500);background:var(--saffron-100);border-radius:10px}
+.codecard b{font-size:28px;letter-spacing:6px;color:var(--saffron-700);direction:ltr;unicode-bidi:isolate}
+.codecard p{font-size:14px;color:var(--ink-700);line-height:1.5}
+.codeline{text-align:center;font-size:14px;color:var(--ink-500);margin-top:8px}
+.codeline b{color:var(--saffron-700);letter-spacing:3px}
+.linkbtn{border:0;background:none;color:var(--turq-700);text-decoration:underline;font-size:16px;padding:6px 0;cursor:pointer;min-height:40px}
+.resume-box{margin-top:10px;padding:12px 14px}
+.resume-box .row{display:flex;gap:8px;margin-top:8px}
+.resume-box .input{flex:1;text-align:center;letter-spacing:6px;direction:ltr}
+.resume-box button{flex:none;min-height:50px;border:0;border-radius:8px;background:var(--turq-700);color:var(--sand-50);font-size:17px;font-weight:700;padding:0 16px;cursor:pointer}
 
 /* header: progress label + score chip */
 .hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
@@ -233,6 +246,25 @@ var S = { token:null, state:null, next:null, lbTimer:null, countTimer:null };
 function ar(n){ return String(n).replace(/\d/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[d]; }); }
 function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function getToken(){ try{ return localStorage.getItem(TOKEN_KEY); }catch(e){ return S.token; } }
+var SEEN_KEY = 'onaizah2026_seen_summary';
+function seenSummary(){ try{ var v = localStorage.getItem(SEEN_KEY); return v === null ? -1 : Number(v); }catch(e){ return S.seen == null ? -1 : S.seen; } }
+function markSeen(q){ S.seen = q; try{ localStorage.setItem(SEEN_KEY, String(q)); }catch(e){} }
+function codeCard(){
+  var c = S.state && S.state.player.returnCode; if (!c) return '';
+  return '<div class="codecard"><b>' + ar(c) + '</b><p>رمز الرجوع. لو فتحتي الرابط من متصفح أو جوال ثاني، اكتبي اسمك وهالرمز وتكملين من حيث وقفتي.</p></div>';
+}
+function codeLine(){
+  var c = S.state && S.state.player.returnCode; if (!c) return '';
+  return '<p class="codeline">رمز الرجوع: <b>' + ar(c) + '</b></p>';
+}
+// A question whose 8 people are all answered but whose summary the player
+// never reached (she reloaded on the last reveal): show it before moving on.
+function pendingSummary(){
+  var pr = S.state.progress, n = S.state.totals.people;
+  if (pr.round === 1 || pr.r2Count === 0 || pr.r2Count % n !== 0) return -1;
+  var q = pr.r2Count / n - 1;
+  return seenSummary() < q ? q : -1;
+}
 function setToken(t){ S.token=t; try{ t ? localStorage.setItem(TOKEN_KEY,t) : localStorage.removeItem(TOKEN_KEY); }catch(e){} }
 var ICON = {
   check:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
@@ -315,6 +347,8 @@ function advance(){
 // ---------- routing
 function route(){
   var st = S.state, pr = st.progress;
+  var pend = pendingSummary();
+  if (pend !== -1) return renderSummary(pend);
   if (pr.round === 'done') return renderFinal();
   if (pr.round === 1) return pr.r1Count === 0 ? renderIntro1() : renderPhoto();
   if (pr.r2Count === 0) return renderR1Score();
@@ -329,7 +363,7 @@ function boot(){
     refresh().then(function(st){
       var pr = st.progress;
       if (pr.r1Count === 0) return renderInstructions();
-      if (pr.round === 'done') return renderFinal();
+      if (pr.round === 'done' && pendingSummary() === -1) return renderFinal();
       renderResume();
     }).catch(function(e){ handleError(e, boot); });
   }).catch(function(){
@@ -370,13 +404,16 @@ function renderLobby(info){
     var name = input.value.trim(); if (!name) return;
     go.disabled = true;
     api('POST','/join',{ name:name }).then(function(r){
-      setToken(r.token); S.state = r.state; renderInstructions();
+      setToken(r.token); S.state = r.state; markSeen(-1); renderInstructions();
     }).catch(function(e){
       if (e.status === 409 && e.code === 'NAME_TAKEN'){
         input.classList.add('bad');
         var s = (e.data.suggestions || []).map(function(x){ return '<button type="button">' + esc(x) + '</button>'; }).join('');
-        nerr.innerHTML = '<div class="err">' + ICON.info + 'الاسم مستخدم، جرّبي اسم ثاني</div>' + (s ? '<div class="sugg">' + s + '</div>' : '');
+        nerr.innerHTML = '<div class="err">' + ICON.info + 'الاسم مستخدم، جرّبي اسم ثاني</div>' + (s ? '<div class="sugg">' + s + '</div>' : '') +
+          '<button type="button" class="linkbtn" id="mine">هذا اسمي، دخلت قبل من متصفح ثاني</button>' +
+          '<div id="rbox"></div>';
         $$('.sugg button').forEach(function(b){ b.onclick = function(){ input.value = b.textContent; input.classList.remove('bad'); nerr.innerHTML=''; go.disabled=false; }; });
+        $('#mine').onclick = function(){ showResumeBox(name); };
         return;
       }
       if (e.status === 400){ input.classList.add('bad'); nerr.innerHTML = '<div class="err">' + ICON.info + esc(e.message) + '</div>'; go.disabled=false; return; }
@@ -384,6 +421,35 @@ function renderLobby(info){
       toast('صار خلل بالاتصال، جرّبي مرة ثانية'); go.disabled = false;
     });
   });
+}
+
+// Back into an existing game from another browser: name + return code.
+function showResumeBox(name){
+  var box = $('#rbox'); if (!box) return;
+  box.innerHTML = '<div class="paper resume-box"><p class="small">اكتبي رمز الرجوع اللي ظهر لك أول ما دخلتي (٤ أرقام).</p>' +
+    '<div class="row"><input class="input" id="rcode" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="••••"><button type="button" id="rgo">كمّلي لعبتي</button></div>' +
+    '<div id="rerr"></div></div>';
+  var code = $('#rcode'), rgo = $('#rgo');
+  code.focus();
+  function submit(){
+    var v = code.value.trim(); if (!v) return;
+    rgo.disabled = true;
+    api('POST','/resume',{ name:name, code:v }).then(function(r){
+      setToken(r.token); S.state = r.state;
+      // This browser has no record of which summaries she has seen; assume
+      // all of them, rather than replaying the last one she finished elsewhere.
+      markSeen(Math.floor(r.state.progress.r2Count / r.state.totals.people) - 1);
+      if (r.state.progress.r1Count === 0) return renderInstructions();
+      renderResume();
+    }).catch(function(e){
+      rgo.disabled = false;
+      if (e.status === 400 || e.status === 429){ $('#rerr').innerHTML = '<div class="err">' + ICON.info + esc(e.message) + '</div>'; code.select(); return; }
+      if (e.status === 410) return renderClosed();
+      toast('صار خلل بالاتصال، جرّبي مرة ثانية');
+    });
+  }
+  rgo.onclick = submit;
+  code.addEventListener('keydown', function(ev){ if (ev.key === 'Enter'){ ev.preventDefault(); submit(); } });
 }
 
 // 1c
@@ -395,6 +461,7 @@ function renderInstructions(){
     '<div class="paper rcard"><span class="rnum r1">١</span><div><h3>مين أنا؟</h3><p>٨ صور طفولة · ١٠ نقاط لكل صح</p></div></div>' +
     '<div class="paper rcard"><span class="rnum r2">٢</span><div><h3>عارفكم</h3><p>٢٦ سؤال × ٨ بنات · نقطة لكل صح</p></div></div>' +
     '<p class="small" style="margin-top:14px;font-style:italic">الإجابة الصحيحة تظهر بعد كل توقع، وما تقدرين تغيّرين إجابتك بعدها.</p>' +
+    codeCard() +
     '<div class="bottom"><button class="cta" id="go">يلا نبدأ</button></div>'
   );
   $('#go').onclick = route;
@@ -404,7 +471,10 @@ function renderInstructions(){
 function renderResume(){
   var st = S.state, pr = st.progress, t = st.totals;
   var where, frac;
+  var pend = pendingSummary();
   if (pr.round === 1){ where = 'الجولة الأولى · صورة ' + ar(pr.r1Count + 1) + ' من ' + ar(t.photos); frac = pr.r1Count / t.photos; }
+  else if (pend !== -1){ where = 'الجولة الثانية · ملخص سؤال ' + ar(pend + 1); frac = pr.r2Count / t.predictions; }
+  else if (pr.r2Count === 0){ where = 'خلصت الجولة الأولى · نتيجتك جاهزة'; frac = 0; }
   else { where = 'الجولة الثانية · سؤال ' + ar(pr.questionIndex + 1) + ' · ' + ar(pr.participantIndex + 1) + ' من ' + ar(t.people); frac = pr.r2Count / t.predictions; }
   mount(
     '<div class="grow"></div>' +
@@ -413,6 +483,7 @@ function renderResume(){
     '<div class="paper" style="padding:14px 16px;margin-top:16px"><div class="hdr"><span>' + where + '</span></div>' +
     '<div class="bar"><i style="width:' + Math.round(frac * 100) + '%"></i></div>' +
     '<div class="hdr"><span class="small">نقاطك</span><b>' + ar(st.scores.total) + '</b></div></div>' +
+    codeCard() +
     '<div class="grow"></div>' +
     '<div class="bottom"><button class="cta" id="go">كمّلي</button></div>'
   );
@@ -498,7 +569,7 @@ function renderR1Score(){
     '<div class="thumbs" id="thumbs"></div>' +
     '<p class="lb-h">الترتيب بعد الجولة الأولى</p><div class="paper lb" id="lb"><div class="lb-empty">…</div></div>' +
     '</div>' +
-    '<div class="bottom"><button class="cta" id="go">للجولة الثانية</button></div>'
+    '<div class="bottom"><button class="cta" id="go">للجولة الثانية</button>' + codeLine() + '</div>'
   );
   api('GET','/breakdown').then(function(b){
     $('#thumbs') && ($('#thumbs').innerHTML = b.round1.map(function(x){
@@ -575,7 +646,7 @@ function renderPredict(){
           : '<p class="sorry">للأسف، الإجابة الصحيحة هي: <span class="c-' + r.correct + '">' + LABEL[r.correct] + '</span></p>' + orig;
         setChip(r.scores.total, r.points);
         var lastPerson = cur.participantIndex + 1 >= t.people;
-        $('#nextwrap').innerHTML = '<div style="padding-top:10px"><button class="cta ink" id="next">' + (lastPerson ? 'ملخص السؤال' : 'التالية') + '</button></div>';
+        $('#nextwrap').innerHTML = '<div class="sticky-next"><button class="cta ink" id="next">' + (lastPerson ? 'ملخص السؤال' : 'التالية') + '</button></div>';
         var nb = $('#next');
         nb.onclick = function(){
           nb.disabled = true;
@@ -613,7 +684,7 @@ function renderSummary(q){
       '<div class="bottom"><button class="cta" id="go">' + (last ? 'النتيجة النهائية' : 'السؤال التالي') + '</button></div>'
     );
     var go = $('#go');
-    go.onclick = function(){ go.disabled = true; advance().then(route).catch(function(e){ handleError(e, function(){ go.disabled = false; }); }); };
+    go.onclick = function(){ go.disabled = true; markSeen(q); advance().then(route).catch(function(e){ handleError(e, function(){ go.disabled = false; }); }); };
     prefetch();
   }).catch(function(e){ handleError(e, function(){ renderSummary(q); }); });
 }
@@ -628,7 +699,7 @@ function renderFinal(){
     '<p class="small">مين أنا؟ ' + ar(st.scores.r1) + ' · عارفكم ' + ar(st.scores.r2) + '</p></div></div>' +
     '<p class="lb-h">الترتيب</p>' +
     '<div class="scroll"><div class="paper lb" id="lb"><div class="lb-empty">…</div></div></div>' +
-    '<div class="bottom"><button class="cta ghost" id="detail">تفاصيل نتيجتي</button></div>'
+    '<div class="bottom"><button class="cta ghost" id="detail">تفاصيل نتيجتي</button>' + codeLine() + '</div>'
   );
   function load(){ loadLeaderboard('final', function(me){ var el = $('#myrank'); if (el && me) el.textContent = ar(me.rank); }); }
   load();
