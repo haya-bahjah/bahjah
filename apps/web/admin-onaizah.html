@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>عارفكم: لوحة المشرفة</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* The minimal admin for عارفكم: رحلة عنيزة (bahjah.com/event/onaizah2026):
+   who has joined, how far along, scores, and removing a player. Same gate as
+   every other admin page (admin account or the portal passphrase). */
+:root{--sand-50:#FBF5EA;--sand-100:#F4E9D6;--sand-200:#EBDBBF;--ink-900:#2B1C13;--ink-500:#6E5544;--sadu-500:#A8321F;--em-500:#1E8A5C;--turq-100:#D3EEF1;--border:rgba(74,52,38,.16);color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sand-100);color:var(--ink-900);font-family:'Amiri',serif;font-size:17px}
+main{max-width:860px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:26px;margin:0 0 4px}
+.muted{color:var(--ink-500);font-size:15px}
+.bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:14px 0}
+button{font-family:inherit;font-size:15px;border-radius:8px;border:1px solid var(--border);background:var(--sand-50);padding:6px 14px;cursor:pointer;min-height:40px}
+button.danger{color:var(--sadu-500);border-color:rgba(168,50,31,.35)}
+button.primary{background:var(--sadu-500);color:var(--sand-50);border:0}
+.panel{background:var(--sand-50);border-radius:10px;box-shadow:0 1px 2px rgba(74,52,38,.1);overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:560px}
+th,td{padding:9px 12px;text-align:right;border-top:1px solid var(--border);white-space:nowrap}
+th{font-size:14px;color:var(--ink-500);font-weight:400;border-top:0}
+td.num,th.num{text-align:left;font-variant-numeric:tabular-nums}
+.tag{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--sand-200)}
+.tag.done{background:#D2EBDD;color:#0E4E33}
+.empty{padding:20px;text-align:center;color:var(--ink-500)}
+#gate{max-width:420px;margin:60px auto;padding:20px}
+input{font-family:inherit;font-size:16px;width:100%;height:44px;border-radius:6px;border:1.5px solid rgba(74,52,38,.32);padding:0 12px;margin:10px 0}
+.err{color:var(--sadu-500);min-height:22px;font-size:15px}
+</style>
+</head>
+<body>
+<div id="gate" style="display:none">
+  <h1>لوحة المشرفة</h1>
+  <p class="muted" id="gate-msg">أدخلي كلمة مرور الإدارة، أو سجّلي دخولك بحساب مشرف في بهجة.</p>
+  <form id="portal">
+    <input type="password" id="pw" autocomplete="current-password" placeholder="كلمة المرور">
+    <button class="primary" id="pw-go" type="submit">دخول</button>
+    <p class="err" id="pw-err"></p>
+  </form>
+</div>
+
+<main id="app" style="display:none">
+  <h1>عارفكم: رحلة عنيزة</h1>
+  <p class="muted">الرابط: <span dir="ltr">bahjah.com/event/onaizah2026</span> · <span id="status"></span></p>
+  <div class="bar">
+    <span class="muted" id="summary"></span>
+    <button id="refresh">تحديث</button>
+  </div>
+  <div class="panel" id="players"></div>
+  <p class="muted" style="margin-top:12px">حذف لاعبة يمسح كل إجاباتها ونقاطها نهائياً، وجوالها يرجع لصفحة الدخول.</p>
+</main>
+
+<script src="assets/session.js"></script>
+<script src="assets/admin-portal.js?v=20260912"></script>
+<script>
+(function(){
+'use strict';
+var timer = null;
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function ar(n){ return String(n).replace(/\d/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[d]; }); }
+function ago(iso){
+  var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return 'الحين';
+  if (m < 60) return 'قبل ' + ar(m) + ' د';
+  var h = Math.round(m / 60);
+  if (h < 48) return 'قبل ' + ar(h) + ' س';
+  return 'قبل ' + ar(Math.round(h / 24)) + ' يوم';
+}
+function gate(msg){
+  clearInterval(timer);
+  document.getElementById('gate').style.display = 'block';
+  document.getElementById('app').style.display = 'none';
+  if (msg) document.getElementById('gate-msg').textContent = msg;
+}
+
+function render(d){
+  document.getElementById('status').textContent = d.open ? 'اللعبة شغّالة' : 'اللعبة مقفلة';
+  var done = d.players.filter(function(p){ return p.finished; }).length;
+  document.getElementById('summary').textContent = 'عدد اللاعبات: ' + ar(d.players.length) + ' · خلّصن: ' + ar(done);
+  var el = document.getElementById('players');
+  if (!d.players.length){ el.innerHTML = '<div class="empty">ما انضمت أي لاعبة للحين.</div>'; return; }
+  var rows = d.players.slice().sort(function(a,b){ return b.total - a.total; });
+  el.innerHTML = '<table><thead><tr><th>الاسم</th><th>الحالة</th><th class="num">مين أنا؟</th><th class="num">عارفكم</th><th class="num">المجموع</th><th class="num">الإجابات</th><th>آخر نشاط</th><th></th></tr></thead><tbody>' +
+    rows.map(function(p){
+      return '<tr><td>' + esc(p.name) + '</td>' +
+        '<td><span class="tag' + (p.finished ? ' done' : '') + '">' + (p.finished ? 'خلّصت' : 'تلعب') + '</span></td>' +
+        '<td class="num">' + ar(p.r1) + '</td><td class="num">' + ar(p.r2) + '</td><td class="num"><b>' + ar(p.total) + '</b></td>' +
+        '<td class="num">' + ar(p.answered) + ' / ' + ar(d.totals.answers) + '</td>' +
+        '<td>' + ago(p.lastActiveAt) + '</td>' +
+        '<td><button class="danger" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '">حذف</button></td></tr>';
+    }).join('') + '</tbody></table>';
+  Array.prototype.forEach.call(el.querySelectorAll('button.danger'), function(b){
+    b.onclick = function(){
+      if (!confirm('حذف «' + b.getAttribute('data-name') + '» وكل إجاباتها؟')) return;
+      b.disabled = true;
+      fetch('/api/games/onaizah/admin/players/' + encodeURIComponent(b.getAttribute('data-id')), { method:'DELETE', headers: BahjahAdminPortal.authHeader() })
+        .then(function(r){ if (!r.ok) throw new Error(); load(); })
+        .catch(function(){ b.disabled = false; alert('ما قدرنا نحذفها، جرّبي مرة ثانية.'); });
+    };
+  });
+}
+
+function load(){
+  if (!BahjahAdminPortal.authToken()) return gate();
+  fetch('/api/games/onaizah/admin/players', { headers: BahjahAdminPortal.authHeader() }).then(function(r){
+    if (r.status >= 500) return;
+    if (!r.ok){ if (BahjahAdminPortal.hasPortalSession()) BahjahAdminPortal.signOut(); return gate('ما عندك صلاحية. أدخلي كلمة مرور الإدارة.'); }
+    return r.json().then(function(d){
+      document.getElementById('gate').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      render(d);
+      clearInterval(timer); timer = setInterval(load, 20000);
+    });
+  }).catch(function(){});
+}
+
+document.getElementById('portal').addEventListener('submit', function(e){
+  e.preventDefault();
+  var pw = document.getElementById('pw'), err = document.getElementById('pw-err'), go = document.getElementById('pw-go');
+  if (!pw.value) return;
+  go.disabled = true; err.textContent = '';
+  BahjahAdminPortal.signIn(pw.value).then(function(r){
+    go.disabled = false;
+    if (r.error){ err.textContent = 'كلمة المرور غير صحيحة، أو تعذّر الاتصال.'; return; }
+    pw.value = ''; load();
+  });
+});
+document.getElementById('refresh').onclick = load;
+load();
+})();
+</script>
+</body>
+</html>
