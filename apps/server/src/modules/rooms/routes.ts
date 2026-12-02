@@ -13,7 +13,7 @@ import {
   getRoomSummary,
   isRoomMember,
   joinRoom,
-  normalizeUserAgent,
+  roomSourceFrom,
   RoomError,
   uniqueDisplayName,
 } from './service';
@@ -48,7 +48,7 @@ roomsRouter.post('/', requireAuth, createRoomRateLimit, async (req, res, next) =
       parsed.data.gameType,
       parsed.data.displayMode ?? 'tv',
       null,
-      normalizeUserAgent(req.get('user-agent'))
+      roomSourceFrom(req)
     );
     const summary = await getRoomSummary(room.code, await getConnectedUserIds(room.code));
     res.status(201).json({ room: summary });

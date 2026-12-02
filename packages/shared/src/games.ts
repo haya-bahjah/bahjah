@@ -110,6 +110,42 @@ export interface RoomMemberSummary {
 
 export type RoomDisplayMode = 'phone' | 'tv';
 
+// Which Bahjah build opened the room. Orthogonal to RoomDisplayMode above,
+// and the two are easy to confuse: displayMode is the room's *shape* (is the
+// creator a player, or a passive screen), while this is the *software* the
+// creator is running. A laptop plugged into a television is displayMode 'tv'
+// with client 'web'; a packaged Samsung app is displayMode 'tv' with client
+// 'tv-tizen'. Overloading displayMode for this would lose exactly the
+// distinction it exists to draw.
+//
+// Self-reported by the client, and deliberately so. A packaged app's
+// user-agent says little about which store it came from, and nothing here
+// grants any privilege -- a room that claims to be a television gets no
+// different treatment -- so there is nothing to gain by lying, and the worst
+// case is a skewed graph on the admin dashboard.
+export type RoomClient =
+  | 'web'
+  | 'tv-tizen'
+  | 'tv-webos'
+  | 'tv-androidtv'
+  | 'tv-tvos'
+  | 'tv-firetv';
+
+export const ROOM_CLIENTS: RoomClient[] = [
+  'web',
+  'tv-tizen',
+  'tv-webos',
+  'tv-androidtv',
+  'tv-tvos',
+  'tv-firetv',
+];
+
+// Stored as a plain string rather than a Prisma enum: the set of TV
+// platforms is not settled (Amazon alone is mid-migration from Fire OS to
+// Vega), and a string takes a new platform without a migration. The list
+// above is the contract, enforced at the API boundary.
+export const DEFAULT_ROOM_CLIENT: RoomClient = 'web';
+
 export interface RoomSummary {
   code: string;
   gameType: GameType;

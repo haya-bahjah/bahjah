@@ -203,6 +203,14 @@ model Room {
   // Null for every ordinary room.
   eventId   String?
   hostId    String
+  // Which Bahjah build opened this room -- see RoomClient in
+  // packages/shared. Not the same thing as displayMode above: that is the
+  // room's shape, this is the software. A laptop on an HDMI cable is
+  // displayMode 'tv' with client 'web'.
+  //
+  // Defaulted rather than nullable, and the default is honest: every room
+  // that existed before this column was opened from the website.
+  client    String     @default("web")
   // The host's browser, recorded once at creation and never read by the
   // game. It exists to answer one question we otherwise have to guess at:
   // which TV engines our hosts actually run. A television's browser engine
@@ -402,6 +410,13 @@ model GameHistoryEntry {
   hostId   String?
   host     User?    @relation(fields: [hostId], references: [id], onDelete: SetNull)
   playedAt DateTime @default(now())
+  // Copied from the room at the moment the game finished, rather than read
+  // back through roomCode later. Two reasons it has to be its own column:
+  // a Room row cascades away when its host deletes their account, while a
+  // history entry deliberately survives (anonymised, see hostId above); and
+  // roomCode is a reused short code, not a foreign key, so joining on it
+  // would eventually attribute an old game to a new room.
+  client   String   @default("web")
   results  Json // Array<{ userId: string; displayName: string; score: number; isWinner: boolean }>
   // userId -> the game's own per-player stats (fastest answers, players
   // fooled, unique answers...), from the engine's getHighlights. What the

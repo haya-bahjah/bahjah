@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ROOM_CLIENTS } from '@bahjah/shared';
 import { avatarValueSchema, displayName } from '../auth/validation';
 
 export const createRoomSchema = z.object({
@@ -7,6 +8,12 @@ export const createRoomSchema = z.object({
   // screen. Absent means tv, which is how every client behaved before the
   // choice existed.
   displayMode: z.enum(['phone', 'tv']).optional(),
+  // Which Bahjah build is asking -- see RoomClient in packages/shared.
+  // Absent means the website, which is every client that existed before the
+  // TV apps. Validated against the list rather than taken as free text so a
+  // typo in one platform's build cannot quietly open a seventh category on
+  // the dashboard that nobody notices is the same as an existing one.
+  client: z.enum(ROOM_CLIENTS as [string, ...string[]]).optional(),
 });
 
 export type CreateRoomInput = z.infer<typeof createRoomSchema>;

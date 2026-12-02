@@ -4,7 +4,7 @@ import { prisma } from '../../db/prisma';
 import { requireAuth } from '../auth/middleware';
 import { createRoomRateLimit } from '../../middleware/rateLimit';
 import { fromPrismaGameType, toPrismaGameType } from '../rooms/mappers';
-import { createRoom, getRoomSummary, normalizeUserAgent } from '../rooms/service';
+import { createRoom, getRoomSummary, roomSourceFrom } from '../rooms/service';
 import { getConnectedUserIds } from '../rooms/presence';
 import { replaceCustomQuestions, saveTriviaRoomConfig, type TriviaCustomCategoryInput } from './trivia/config';
 
@@ -164,7 +164,7 @@ dashboardRouter.post('/packs/:id/host', requireAuth, createRoomRateLimit, async 
       return;
     }
 
-    const room = await createRoom(req.userId!, gameType, 'tv', null, normalizeUserAgent(req.get('user-agent')));
+    const room = await createRoom(req.userId!, gameType, 'tv', null, roomSourceFrom(req));
     const items = pack.items as unknown as TriviaCustomCategoryInput['questions'];
     await replaceCustomQuestions(room.code, [{ name: pack.name, questions: items }]);
     await saveTriviaRoomConfig(room.code, { difficulties: ['medium'], categories: [], customCategories: [pack.name] });

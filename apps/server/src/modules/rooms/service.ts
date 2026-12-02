@@ -1,4 +1,12 @@
-import { GAME_HOST_PLAYS, GAME_PLAYER_LIMITS, type GameType, type RoomSummary } from '@bahjah/shared';
+import {
+  DEFAULT_ROOM_CLIENT,
+  GAME_HOST_PLAYS,
+  GAME_PLAYER_LIMITS,
+  ROOM_CLIENTS,
+  type GameType,
+  type RoomClient,
+  type RoomSummary,
+} from '@bahjah/shared';
 import type { GameType as PrismaGameType, RoomDisplayMode } from '@prisma/client';
 import { prisma } from '../../db/prisma';
 import { generateUniqueRoomCode } from './codes';
@@ -234,12 +242,46 @@ export function normalizeUserAgent(raw: unknown): string | null {
   return trimmed.slice(0, USER_AGENT_MAX_LENGTH);
 }
 
+// Where a room came from: which build asked for it, and what browser that
+// build was running in. Both are write-once measurement, read by nothing in
+// the game itself.
+//
+// Grouped into one argument rather than appended as a fifth and sixth
+// positional parameter, which would have left every call site reading
+// createRoom(id, type, 'tv', null, ua, client) -- four of the five pass a
+// null or a default for the middle two, so the meaning of each slot comes
+// entirely from counting commas.
+export interface RoomSource {
+  userAgent?: string | null;
+  client?: RoomClient;
+}
+
+// Reads the two attribution fields straight off an Express request. Every
+// HTTP caller wants exactly this, so each one spelling it out invites them
+// to drift apart -- and partial coverage skews the very numbers these
+// columns exist to produce.
+export function roomSourceFrom(req: {
+  get(name: string): string | undefined;
+  body?: unknown;
+}): RoomSource {
+  const body = req.body as { client?: unknown } | undefined;
+  const claimed = body?.client;
+  return {
+    userAgent: normalizeUserAgent(req.get('user-agent')),
+    client: isRoomClient(claimed) ? claimed : DEFAULT_ROOM_CLIENT,
+  };
+}
+
+function isRoomClient(value: unknown): value is RoomClient {
+  return typeof value === 'string' && (ROOM_CLIENTS as string[]).includes(value);
+}
+
 export async function createRoom(
   hostId: string,
   gameType: GameType,
   requestedDisplayMode: RoomDisplayMode = 'tv',
   eventId: string | null = null,
-  hostUserAgent: string | null = null
+  source: RoomSource = {}
 ) {
   const displayMode = resolveDisplayMode(gameType, requestedDisplayMode, eventId);
   const code = await generateUniqueRoomCode(async (candidate) => {
@@ -254,10 +296,23 @@ export async function createRoom(
       displayMode,
       eventId,
       hostId,
-      hostUserAgent,
+      hostUserAgent: source.userAgent ?? null,
+      client: source.client ?? DEFAULT_ROOM_CLIENT,
       members: { create: { userId: hostId, isHost: true } },
     },
   });
+}
+
+// The client a room was opened with, for the history row written when its
+// game finishes. Returns the default rather than throwing if the room has
+// gone: a missing attribution must never cost a game its history entry.
+export async function getRoomClient(code: string): Promise<RoomClient> {
+  try {
+    const room = await prisma.room.findUnique({ where: { code }, select: { client: true } });
+    return isRoomClient(room?.client) ? room.client : DEFAULT_ROOM_CLIENT;
+  } catch {
+    return DEFAULT_ROOM_CLIENT;
+  }
 }
 
 // A room that is already at its game's cap must not take anybody else: the

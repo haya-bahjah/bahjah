@@ -74,6 +74,11 @@ export interface AnalyticsSummary {
     last24h: number;
     last7d: number;
     byType: { gameType: string; played: number }[];
+    // The same total split by which Bahjah build the host was running --
+    // 'web' for the website, 'tv-<platform>' for a packaged TV app. This is
+    // the figure that answers whether the TV apps are being used at all, and
+    // it reads 100% web until the first one ships.
+    byClient: { client: string; played: number }[];
     // The busiest single day on record, and the busiest hour, so "highest
     // game play rate" has an actual figure behind it.
     busiestDay: { day: string; played: number } | null;
@@ -128,7 +133,7 @@ export async function buildAnalytics(): Promise<AnalyticsSummary> {
     activeNow, onDayPass, onMonthly,
     paidPayments, failedPayments,
     promoRows,
-    totalGames, games24, games7, gamesByType, recentGames,
+    totalGames, games24, games7, gamesByType, gamesByClient, recentGames,
     openRooms,
   ] = await Promise.all([
     prisma.user.count(),
@@ -155,6 +160,7 @@ export async function buildAnalytics(): Promise<AnalyticsSummary> {
     prisma.gameHistoryEntry.count({ where: { playedAt: { gte: since(DAY_MS) } } }),
     prisma.gameHistoryEntry.count({ where: { playedAt: { gte: since(7 * DAY_MS) } } }),
     prisma.gameHistoryEntry.groupBy({ by: ['gameType'], _count: { _all: true } }),
+    prisma.gameHistoryEntry.groupBy({ by: ['client'], _count: { _all: true } }),
     // Enough history to fill the 14-day chart and find the busiest day/hour.
     prisma.gameHistoryEntry.findMany({ select: { playedAt: true }, orderBy: { playedAt: 'desc' }, take: 20000 }),
 
@@ -316,6 +322,9 @@ export async function buildAnalytics(): Promise<AnalyticsSummary> {
       last7d: games7,
       byType: gamesByType
         .map((g) => ({ gameType: g.gameType, played: g._count._all }))
+        .sort((a, b) => b.played - a.played),
+      byClient: gamesByClient
+        .map((g) => ({ client: g.client, played: g._count._all }))
         .sort((a, b) => b.played - a.played),
       busiestDay: busiestDay ? { day: busiestDay.key, played: busiestDay.n } : null,
       busiestHour: busiestHour ? { hour: busiestHour.key, played: busiestHour.n } : null,

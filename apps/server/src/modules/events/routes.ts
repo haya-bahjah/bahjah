@@ -3,7 +3,7 @@ import { signGuestToken, verifyAuthToken } from '../auth/jwt';
 import { createGuestUser, getUserById } from '../auth/service';
 import { createRoomRateLimit } from '../../middleware/rateLimit';
 import { getConnectedUserIds } from '../rooms/presence';
-import { createRoom, getRoomSummary, normalizeUserAgent, RoomError } from '../rooms/service';
+import { createRoom, getRoomSummary, roomSourceFrom, RoomError } from '../rooms/service';
 import { getEventByLinkKey } from './registry';
 
 export const eventsRouter = Router();
@@ -55,13 +55,7 @@ eventsRouter.post('/:linkKey/rooms', createRoomRateLimit, async (req, res, next)
       guest = { token: signGuestToken(user.id), user };
     }
 
-    const room = await createRoom(
-      hostId,
-      event.gameType,
-      'tv',
-      event.id,
-      normalizeUserAgent(req.get('user-agent'))
-    );
+    const room = await createRoom(hostId, event.gameType, 'tv', event.id, roomSourceFrom(req));
     const summary = await getRoomSummary(room.code, await getConnectedUserIds(room.code));
     res.status(201).json({ room: summary, ...(guest ? { token: guest.token, user: guest.user } : {}) });
   } catch (err) {

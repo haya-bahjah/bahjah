@@ -4,7 +4,7 @@ import { prisma } from '../../../db/prisma';
 import { requireAuth } from '../../auth/middleware';
 import { getEventById } from '../../events/registry';
 import { getConnectedUserIds } from '../../rooms/presence';
-import { createRoom, getRoomSummary, normalizeUserAgent, RoomError, uniqueDisplayName } from '../../rooms/service';
+import { createRoom, getRoomSummary, roomSourceFrom, RoomError, uniqueDisplayName } from '../../rooms/service';
 import { clearSchedule } from '../scheduler';
 import { clearGameState } from '../state';
 import { getRoomDef, ROOMS, FIRST_ROOM, type RoomId } from './content';
@@ -76,13 +76,7 @@ saudiHomeRouter.post('/rooms/:code/new-group', requireAuth, async (req, res, nex
     // An event's room hands on to another of that event's; a Hayakom room
     // (no event) hands on to another ordinary, paid one.
     if (old.eventId && !getEventById(old.eventId)) throw new RoomError('EVENT_NOT_FOUND', 'This event link is not active.', 404);
-    const fresh = await createRoom(
-      req.userId!,
-      'saudi-home',
-      'tv',
-      old.eventId,
-      normalizeUserAgent(req.get('user-agent'))
-    );
+    const fresh = await createRoom(req.userId!, 'saudi-home', 'tv', old.eventId, roomSourceFrom(req));
     const picked = await getSaudiHomeRooms(code);
     if (picked.length > 0) await saveSaudiHomeRooms(fresh.code, picked);
     if (old.status !== 'ended') {

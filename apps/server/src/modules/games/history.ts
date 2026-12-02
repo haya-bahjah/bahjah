@@ -1,6 +1,7 @@
 import type { GameType } from '@bahjah/shared';
 import { prisma } from '../../db/prisma';
 import { toPrismaGameType } from '../rooms/mappers';
+import { getRoomClient } from '../rooms/service';
 import { getGameEngine, type GameEngineContext } from './engine';
 
 // Called right when an engine resolves a game to phase 'finished' (see the
@@ -35,11 +36,17 @@ export async function persistGameHistory(
     } catch (err) {
       console.error(`Failed to compute game highlights for room ${code}:`, err);
     }
+    // Read now, while the room still exists, rather than joined on later:
+    // roomCode is a reused short code and a Room row cascades away with its
+    // host's account, so this is the only moment the attribution is certain.
+    // One extra query, once per finished game.
+    const client = await getRoomClient(code);
     await prisma.gameHistoryEntry.create({
       data: {
         roomCode: code,
         gameType: toPrismaGameType(gameType),
         hostId: host.userId,
+        client,
         results,
         ...(highlights ? { highlights } : {}),
       },
