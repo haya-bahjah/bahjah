@@ -166,6 +166,16 @@ export const PHOTO_COUNT = PHOTO_ORDER.length; // 8
 export const PREDICTION_COUNT = QUESTIONS.length * PARTICIPANT_ORDER.length; // 208
 export const MAX_SCORE = PHOTO_COUNT * POINTS.photo + PREDICTION_COUNT * POINTS.prediction; // 288
 
+// The client's structure: the game ends after Game 1 (the photo round plus
+// questions 1-10). Each player may then choose to play Game 2 (questions
+// 11-20), and after that Game 3 (the remaining 21-26). Each game has its own
+// leaderboard. `start` is a 0-based question index.
+export const GAMES = [
+  { start: 0, count: 10 },
+  { start: 10, count: 10 },
+  { start: 20, count: 6 },
+] as const;
+
 // Fail at boot, not mid-game, if the content is ever edited into an
 // inconsistent shape.
 (function assertContent() {

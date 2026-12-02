@@ -81,16 +81,17 @@ function gate(msg){
 
 function render(d){
   document.getElementById('status').textContent = d.open ? 'اللعبة شغّالة' : 'اللعبة مقفلة';
-  var done = d.players.filter(function(p){ return p.finished; }).length;
-  document.getElementById('summary').textContent = 'عدد اللاعبات: ' + ar(d.players.length) + ' · خلّصن: ' + ar(done);
+  function games(n){ return d.players.filter(function(p){ return p.completedGames >= n; }).length; }
+  document.getElementById('summary').textContent = 'عدد اللاعبات: ' + ar(d.players.length) + '، خلّصن الأساسية: ' + ar(games(1)) + '، الإضافية: ' + ar(games(2)) + '، الأخيرة: ' + ar(games(3));
   var el = document.getElementById('players');
   if (!d.players.length){ el.innerHTML = '<div class="empty">ما انضمت أي لاعبة للحين.</div>'; return; }
   var rows = d.players.slice().sort(function(a,b){ return b.total - a.total; });
-  el.innerHTML = '<table><thead><tr><th>الاسم</th><th>الحالة</th><th class="num">مين أنا؟</th><th class="num">عارفكم</th><th class="num">المجموع</th><th class="num">الإجابات</th><th class="num">رمز الرجوع</th><th>آخر نشاط</th><th></th></tr></thead><tbody>' +
+  el.innerHTML = '<table><thead><tr><th>الاسم</th><th>الحالة</th><th class="num">الأساسية</th><th class="num">الإضافية</th><th class="num">الأخيرة</th><th class="num">المجموع</th><th class="num">الإجابات</th><th class="num">رمز الرجوع</th><th>آخر نشاط</th><th></th></tr></thead><tbody>' +
     rows.map(function(p){
       return '<tr><td>' + esc(p.name) + '</td>' +
-        '<td><span class="tag' + (p.finished ? ' done' : '') + '">' + (p.finished ? 'خلّصت' : 'تلعب') + '</span></td>' +
-        '<td class="num">' + ar(p.r1) + '</td><td class="num">' + ar(p.r2) + '</td><td class="num"><b>' + ar(p.total) + '</b></td>' +
+        '<td><span class="tag' + (p.completedGames ? ' done' : '') + '">' + (p.completedGames ? 'خلّصت ' + ar(p.completedGames) + ' من ٣' : 'تلعب') + '</span></td>' +
+        p.games.map(function(s, i){ return '<td class="num">' + (p.completedGames >= i ? ar(s) : '–') + '</td>'; }).join('') +
+        '<td class="num"><b>' + ar(p.total) + '</b></td>' +
         '<td class="num">' + ar(p.answered) + ' / ' + ar(d.totals.answers) + '</td>' +
         '<td class="num">' + (p.returnCode ? '<b>' + ar(p.returnCode) + '</b>' : '–') + (p.locked ? ' <button class="unlock" data-id="' + esc(p.id) + '">فك القفل</button>' : '') + '</td>' +
         '<td>' + ago(p.lastActiveAt) + '</td>' +
