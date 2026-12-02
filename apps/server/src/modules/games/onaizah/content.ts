@@ -13,7 +13,11 @@
 
 export type Answer = 'YES' | 'NO' | 'MAYBE';
 
-export const GAME_ID = 'onaizah2026';
+// Every player row is stamped with this, and every query filters on it. It was
+// bumped from 'onaizah2026' on 2026-12-02 to start the real game with an empty
+// leaderboard: players who joined before then (all test runs) are no longer
+// listed or counted, and their phones are sent back to the name screen.
+export const GAME_ID = 'onaizah2026-live';
 export const LINK_KEY = 'onaizah2026';
 
 // The game is live until the client asks for it to be taken down. Flipping
