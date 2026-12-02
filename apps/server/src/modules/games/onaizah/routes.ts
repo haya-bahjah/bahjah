@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { prisma } from '../../../db/prisma';
 import { requireAdmin } from '../../admin/middleware';
 import {
+  GAMES,
   GAME_ID,
   GAME_OPEN,
   MAX_SCORE,
@@ -38,23 +39,46 @@ export const onaizahRouter = Router();
 
 const PEOPLE = PARTICIPANT_ORDER.length;
 
-// The client's rule: a player who has not finished and has been inactive for
-// 10 minutes is removed (answers and score deleted) and starts over. Finished
-// players are never removed, so the final leaderboard keeps its scores.
-export const IDLE_MS = 10 * 60 * 1000;
+// Prediction count at the end of each game: [80, 160, 208].
+const GAME_END = GAMES.map((g) => (g.start + g.count) * PEOPLE);
+const gameMax = (k: number) => (k === 0 ? PHOTO_COUNT * POINTS.photo : 0) + GAMES[k].count * PEOPLE * POINTS.prediction;
+const gameOfQuestion = (q: number) => GAMES.findIndex((g) => q >= g.start && q < g.start + g.count);
+
+// The client's idle rule: a player away for 5 minutes in the middle of any
+// game (the photo round, Game 1, or a Game 2/3 she chose to play) is removed
+// completely -- answers and scores deleted -- and re-enters her name. A player
+// resting on a game's results screen has nothing unfinished and is kept, so
+// the leaderboards keep her scores. `finishedAt` marks the end of Game 1.
+export const IDLE_MS = 5 * 60 * 1000;
+
+// Returns the player, or null if the rule just removed her.
+async function applyIdleRule(player: Player): Promise<Player | null> {
+  if (Date.now() - player.lastActiveAt.getTime() <= IDLE_MS) return player;
+  const midGame = !player.finishedAt || player.optedGame > (await progressOf(player.id)).completed;
+  if (!midGame) return player;
+  await prisma.onaizahPlayer.deleteMany({ where: { id: player.id } });
+  return null;
+}
 
 export async function purgeIdlePlayers(): Promise<number> {
+  const cutoff = new Date(Date.now() - IDLE_MS);
   const { count } = await prisma.onaizahPlayer.deleteMany({
     where: {
       OR: [
-        { gameId: GAME_ID, finishedAt: null, lastActiveAt: { lt: new Date(Date.now() - IDLE_MS) } },
+        { gameId: GAME_ID, finishedAt: null, lastActiveAt: { lt: cutoff } },
         // Players from a cleared game (an earlier GAME_ID) are deleted
         // outright, with their answers.
         { gameId: { not: GAME_ID } },
       ],
     },
   });
-  return count;
+  // Idle mid-way through a Game 2 or 3 she chose to play: removed too.
+  const candidates = await prisma.onaizahPlayer.findMany({
+    where: { gameId: GAME_ID, finishedAt: { not: null }, optedGame: { gt: 1 }, lastActiveAt: { lt: cutoff } },
+  });
+  let removed = count;
+  for (const p of candidates) if (!(await applyIdleRule(p))) removed++;
+  return removed;
 }
 
 // Swept every minute so an abandoned game leaves the "between rounds"
@@ -123,12 +147,11 @@ async function requirePlayer(req: PlayerRequest, res: Response, next: NextFuncti
   try {
     let player = await prisma.onaizahPlayer.findUnique({ where: { tokenHash: hashToken(token) } });
     if (!player || player.gameId !== GAME_ID) return err(res, 401, 'NO_SESSION', 'سجّلي دخولك من جديد.');
-    // Idle too long and not finished: her game is removed and she starts
-    // over (the sweep below does the same for players who never come back).
-    if (!player.finishedAt && Date.now() - player.lastActiveAt.getTime() > IDLE_MS) {
-      await prisma.onaizahPlayer.deleteMany({ where: { id: player.id } });
-      return err(res, 401, 'EXPIRED', 'انتهت لعبتك لأنك ما لعبتي آخر ١٠ دقايق. تقدرين تبدين من جديد.');
-    }
+    // The idle rule (see applyIdleRule); the sweep does the same for players
+    // who never come back.
+    const kept = await applyIdleRule(player);
+    if (!kept) return err(res, 401, 'EXPIRED', 'طلعتي من اللعبة لأنك غبتي أكثر من ٥ دقايق. اكتبي اسمك وابدئي من جديد.');
+    player = kept;
     // Any request from her open page counts as activity (including the
     // leaderboard's own refresh), written at most every 30 seconds.
     if (Date.now() - player.lastActiveAt.getTime() > 30_000) {
@@ -142,17 +165,25 @@ async function requirePlayer(req: PlayerRequest, res: Response, next: NextFuncti
 }
 
 // The player's place in the game, derived from what they have answered.
+// Per-game standing from a player's answers: how many games she has completed
+// and her points in each (Game 1 includes the photo round).
+function tally(r1: { points: number }[], r2: { questionIndex: number; points: number }[]) {
+  const completed = r1.length < PHOTO_COUNT ? 0 : GAME_END.filter((e) => r2.length >= e).length;
+  const games = GAMES.map((_, k) =>
+    (k === 0 ? r1.reduce((s, g) => s + g.points, 0) : 0) +
+    r2.filter((g) => gameOfQuestion(g.questionIndex) === k).reduce((s, g) => s + g.points, 0),
+  );
+  return { completed, games };
+}
+
 async function progressOf(playerId: string) {
   const guesses = await prisma.onaizahGuess.findMany({
     where: { playerId },
-    select: { round: true, participantId: true, selected: true },
+    select: { round: true, questionIndex: true, points: true },
   });
   const r1 = guesses.filter((g) => g.round === 1);
-  const r2Count = guesses.length - r1.length;
-  return {
-    r1Count: r1.length,
-    r2Count,
-  };
+  const r2 = guesses.filter((g) => g.round === 2);
+  return { r1Count: r1.length, r2Count: r2.length, r2, ...tally(r1, r2) };
 }
 
 function scoresOf(p: Player) {
@@ -162,8 +193,10 @@ function scoresOf(p: Player) {
 async function stateFor(player: Player) {
   const prog = await progressOf(player.id);
   const r1Done = prog.r1Count >= PHOTO_COUNT;
-  const done = r1Done && prog.r2Count >= PREDICTION_COUNT;
-  const round = !r1Done ? 1 : done ? 'done' : 2;
+  // 1: photo round. 2: answering questions in a game she is playing.
+  // 'end': on the results of a completed game, not (yet) playing another.
+  // 'done': all three games completed.
+  const round = !r1Done ? 1 : prog.completed >= GAMES.length ? 'done' : prog.completed >= player.optedGame ? 'end' : 2;
   const questionIndex = Math.floor(prog.r2Count / PEOPLE);
   const participantIndex = prog.r2Count % PEOPLE;
 
@@ -183,11 +216,26 @@ async function stateFor(player: Player) {
   return {
     title: TITLE,
     player: { id: player.id, name: player.displayName, returnCode: player.returnCode },
-    scores: scoresOf(player),
+    scores: { ...scoresOf(player), games: prog.games },
     // Names only. Which photo is whose is never sent ahead of a guess.
     participants: PARTICIPANTS.map((p) => ({ id: p.id, name: p.name })),
-    totals: { photos: PHOTO_COUNT, questions: QUESTIONS.length, people: PEOPLE, predictions: PREDICTION_COUNT, maxScore: MAX_SCORE },
-    progress: { round, r1Count: prog.r1Count, r2Count: prog.r2Count, questionIndex, participantIndex },
+    totals: {
+      photos: PHOTO_COUNT,
+      questions: QUESTIONS.length,
+      people: PEOPLE,
+      predictions: PREDICTION_COUNT,
+      maxScore: MAX_SCORE,
+      games: GAMES.map((g, k) => ({ start: g.start, count: g.count, max: gameMax(k) })),
+    },
+    progress: {
+      round,
+      r1Count: prog.r1Count,
+      r2Count: prog.r2Count,
+      questionIndex,
+      participantIndex,
+      completedGames: prog.completed,
+      optedGame: player.optedGame,
+    },
     current,
   };
 }
@@ -200,7 +248,7 @@ const isUniqueViolation = (e: unknown) =>
 onaizahRouter.get('/info', async (_req, res, next) => {
   try {
     if (!GAME_OPEN) return res.json({ open: false, title: TITLE });
-    // Active in the last 10 minutes only (the client's choice).
+    // Active in the last 5 minutes only (the client's choice).
     const playerCount = await prisma.onaizahPlayer.count({
       where: { gameId: GAME_ID, lastActiveAt: { gte: new Date(Date.now() - IDLE_MS) } },
     });
@@ -242,10 +290,7 @@ onaizahRouter.post('/resume', requireOpen, joinRateLimit, async (req, res, next)
   try {
     const player = await prisma.onaizahPlayer.findUnique({ where: { gameId_nameKey: { gameId: GAME_ID, nameKey: key } } });
     if (!player || !player.returnCode) return err(res, 400, 'BAD_CODE', 'الاسم أو الرمز غير صحيح.');
-    if (!player.finishedAt && Date.now() - player.lastActiveAt.getTime() > IDLE_MS) {
-      await prisma.onaizahPlayer.deleteMany({ where: { id: player.id } });
-      return err(res, 400, 'EXPIRED', 'انتهت لعبتك لأنك ما لعبتي آخر ١٠ دقايق. ابدئي من جديد بنفس الاسم.');
-    }
+    if (!(await applyIdleRule(player))) return err(res, 400, 'EXPIRED', 'طلعتي من اللعبة لأنك غبتي أكثر من ٥ دقايق. ابدئي من جديد بنفس الاسم.');
     if (player.resumeFails >= MAX_RESUME_FAILS) {
       return err(res, 429, 'LOCKED', 'محاولات كثيرة لهذا الاسم. كلّمي المشرفة تساعدك.');
     }
@@ -303,12 +348,30 @@ onaizahRouter.post('/join', requireOpen, joinRateLimit, async (req, res, next) =
 
 // ---------------------------------------------------------------- player
 
-onaizahRouter.use(['/me', '/photo-guess', '/predict', '/summary', '/leaderboard', '/breakdown'], requireOpen, requirePlayer);
+onaizahRouter.use(['/me', '/photo-guess', '/predict', '/continue', '/summary', '/leaderboard', '/breakdown'], requireOpen, requirePlayer);
 
 onaizahRouter.get('/me', async (req: PlayerRequest, res, next) => {
   try {
     const player = await prisma.onaizahPlayer.update({ where: { id: req.player!.id }, data: { lastActiveAt: new Date() } });
     res.json({ state: await stateFor(player) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+// "Play another round": from the results of Game k, start Game k+1.
+// Idempotent: tapping twice, or after she already started it, changes nothing.
+onaizahRouter.post('/continue', async (req: PlayerRequest, res, next) => {
+  const player = req.player!;
+  try {
+    const prog = await progressOf(player.id);
+    if (prog.completed < 1) return err(res, 409, 'OUT_OF_SYNC', 'Finish the first game first.');
+    if (prog.completed >= GAMES.length) return err(res, 409, 'ALL_DONE', 'All games played.');
+    const updated =
+      player.optedGame > prog.completed
+        ? player
+        : await prisma.onaizahPlayer.update({ where: { id: player.id }, data: { optedGame: prog.completed + 1, lastActiveAt: new Date() } });
+    res.json({ state: await stateFor(updated) });
   } catch (e) {
     next(e);
   }
@@ -369,12 +432,16 @@ onaizahRouter.post('/predict', async (req: PlayerRequest, res, next) => {
     const prog = await progressOf(player.id);
     if (prog.r1Count < PHOTO_COUNT) return err(res, 409, 'OUT_OF_SYNC', 'Round 1 first.');
     if (questionIndex * PEOPLE + participantIndex !== prog.r2Count) return err(res, 409, 'OUT_OF_SYNC', 'Already answered.');
+    // Only inside a game she has chosen to play.
+    if (prog.r2Count >= GAME_END[player.optedGame - 1]) return err(res, 409, 'NOT_OPTED', 'Start the next round first.');
 
     const pid = PARTICIPANT_ORDER[participantIndex];
     const truth = answerFor(pid, questionIndex);
     const isCorrect = answer === truth.normalized;
     const points = isCorrect ? POINTS.prediction : 0;
-    const finishing = prog.r2Count + 1 === PREDICTION_COUNT;
+    // finishedAt marks the end of Game 1; gameEnded tells the page a game just ended.
+    const endIdx = GAME_END.indexOf(prog.r2Count + 1);
+    const finishing = endIdx === 0;
     const [, updated] = await prisma.$transaction([
       prisma.onaizahGuess.create({
         data: { playerId: player.id, round: 2, questionIndex, participantId: pid, selected: answer, isCorrect, points },
@@ -391,6 +458,7 @@ onaizahRouter.post('/predict', async (req: PlayerRequest, res, next) => {
       original: truth.original,
       scores: scoresOf(updated),
       finished: finishing,
+      gameEnded: endIdx === -1 ? null : endIdx + 1,
     });
   } catch (e) {
     if (isUniqueViolation(e)) return err(res, 409, 'OUT_OF_SYNC', 'Already answered.');
@@ -429,37 +497,54 @@ function rank<T extends { score: number }>(rows: T[]): (T & { rank: number })[] 
   return sorted.map((r) => ({ ...r, rank: 1 + sorted.filter((o) => o.score > r.score).length }));
 }
 
-// stage=r1: everyone who has finished Round 1, by Round 1 score (shown between
-// rounds). stage=final: everyone who has finished the whole game, by total.
-// Players still mid-way are left out of each (the client's choice).
+// Every player's per-game standing, from their answers.
+async function standings() {
+  const players = await prisma.onaizahPlayer.findMany({
+    where: { gameId: GAME_ID },
+    select: {
+      id: true,
+      displayName: true,
+      r1Score: true,
+      r2Score: true,
+      finishedAt: true,
+      createdAt: true,
+      lastActiveAt: true,
+      returnCode: true,
+      resumeFails: true,
+      guesses: { select: { round: true, questionIndex: true, points: true } },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+  return players.map((p) => {
+    const r1 = p.guesses.filter((g) => g.round === 1);
+    const r2 = p.guesses.filter((g) => g.round === 2);
+    return { ...p, r1Count: r1.length, answered: p.guesses.length, ...tally(r1, r2) };
+  });
+}
+
+// stage=r1: everyone who has finished the photo round, by its score (shown
+// before the questions). stage=g1|g2|g3: a board per game, ranking only the
+// players who completed that game, by that game's points (the client's
+// choice; Game 1 includes the photo round). Players mid-way are left out.
 // Nobody's individual predictions are in here, only scores.
 onaizahRouter.get('/leaderboard', async (req: PlayerRequest, res, next) => {
-  const stage = req.query.stage === 'r1' ? 'r1' : 'final';
+  const q = String(req.query.stage ?? '');
+  const stage = q === 'r1' ? 'r1' : /^g[123]$/.test(q) ? q : 'g1';
   try {
-    const players = await prisma.onaizahPlayer.findMany({
-      where: { gameId: GAME_ID, ...(stage === 'final' ? { finishedAt: { not: null } } : {}) },
-      select: {
-        id: true,
-        displayName: true,
-        r1Score: true,
-        r2Score: true,
-        finishedAt: true,
-        createdAt: true,
-        _count: { select: { guesses: { where: { round: 1 } } } },
-      },
-      orderBy: { createdAt: 'asc' },
-    });
-    const eligible = stage === 'r1' ? players.filter((p) => p._count.guesses >= PHOTO_COUNT) : players;
+    const all = await standings();
+    const k = stage === 'r1' ? -1 : Number(stage[1]) - 1;
+    const eligible = k === -1 ? all.filter((p) => p.r1Count >= PHOTO_COUNT) : all.filter((p) => p.completed > k);
     const rows = rank(
       eligible.map((p) => ({
         name: p.displayName,
         me: p.id === req.player!.id,
+        // Game 1's two parts, shown under its board.
         r1: p.r1Score,
-        r2: p.r2Score,
-        score: stage === 'r1' ? p.r1Score : p.r1Score + p.r2Score,
+        r2: k === 0 ? p.games[0] - p.r1Score : p.games[Math.max(k, 0)],
+        score: k === -1 ? p.r1Score : p.games[k],
       })),
     );
-    res.json({ stage, rows, playerCount: players.length });
+    res.json({ stage, rows, max: k === -1 ? PHOTO_COUNT * POINTS.photo : gameMax(k), playerCount: all.length });
   } catch (e) {
     next(e);
   }
@@ -496,22 +581,7 @@ onaizahRouter.get('/breakdown', async (req: PlayerRequest, res, next) => {
 
 onaizahRouter.get('/admin/players', requireAdmin, async (_req, res, next) => {
   try {
-    const players = await prisma.onaizahPlayer.findMany({
-      where: { gameId: GAME_ID },
-      select: {
-        id: true,
-        displayName: true,
-        r1Score: true,
-        r2Score: true,
-        finishedAt: true,
-        createdAt: true,
-        lastActiveAt: true,
-        returnCode: true,
-        resumeFails: true,
-        _count: { select: { guesses: true } },
-      },
-      orderBy: { createdAt: 'asc' },
-    });
+    const players = await standings();
     res.json({
       open: GAME_OPEN,
       totals: { answers: PHOTO_COUNT + PREDICTION_COUNT, maxScore: MAX_SCORE },
@@ -521,7 +591,9 @@ onaizahRouter.get('/admin/players', requireAdmin, async (_req, res, next) => {
         r1: p.r1Score,
         r2: p.r2Score,
         total: p.r1Score + p.r2Score,
-        answered: p._count.guesses,
+        games: p.games,
+        completedGames: p.completed,
+        answered: p.answered,
         returnCode: p.returnCode,
         locked: p.resumeFails >= MAX_RESUME_FAILS,
         finished: Boolean(p.finishedAt),
