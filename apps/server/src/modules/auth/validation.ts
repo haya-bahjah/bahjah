@@ -142,3 +142,19 @@ export type SigninInput = z.infer<typeof signinSchema>;
 export type AvatarInput = z.infer<typeof avatarSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+// Signing a television in (see auth/deviceCode.ts). The device code is
+// opaque and only ever echoed back by the set that was given it, so it is
+// length-bounded rather than pattern-matched; the user code is normalized
+// before it gets here, so this only checks that something is left.
+export const deviceTokenSchema = z.object({
+  deviceCode: z.string().min(1, 'Missing device code.').max(256, 'Invalid device code.'),
+});
+
+export type DeviceTokenInput = z.infer<typeof deviceTokenSchema>;
+
+export const deviceDecisionSchema = z.object({
+  code: z.string().min(1, 'Enter the code shown on your TV.').max(64, 'Invalid code.'),
+});
+
+export type DeviceDecisionInput = z.infer<typeof deviceDecisionSchema>;

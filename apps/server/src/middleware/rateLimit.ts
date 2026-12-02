@@ -148,3 +148,53 @@ export const guestJoinRateLimit = rateLimit({
   legacyHeaders: false,
   handler: tooManyRequestsHandler,
 });
+
+// --- Signing a television in (RFC 8628, see auth/deviceCode.ts) -----------
+
+// Asking for a device code: unauthenticated, and each call writes two Redis
+// keys. A household has a television or two and a venue a handful, so this
+// is generous enough never to be felt and low enough that a script cannot
+// fill Redis with pending sign-ins.
+export const deviceCodeRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: tooManyRequestsHandler,
+});
+
+// Polling for the token. Per address and deliberately loose, because the real
+// pacing is per device code inside pollDeviceAuthorization: a set that polls
+// faster than its stated interval is answered slow_down. This limit is only a
+// floor under that, so a script cannot spin the endpoint with invented codes.
+//
+// Sized well clear of honest use: one television polling every five seconds
+// for its full ten-minute life is 120 requests, and several sets behind one
+// address still fit.
+export const devicePollRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 1000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: tooManyRequestsHandler,
+});
+
+// Approving or declining a television, keyed per ACCOUNT rather than per
+// address, like the sign-in limiter above and for the same reason: the
+// people approving sets at a venue are all behind one WiFi, and the thing
+// being guarded is the short code, not the network.
+//
+// Tight, because this is the one endpoint where guessing pays. A short code
+// is eight letters and an attacker who finds a live one can bind their own
+// account to a stranger's television. Somebody signing in their own set does
+// this once, so twenty attempts in a quarter of an hour is already well past
+// honest use. Requires requireAuth to have run first, which is what puts
+// req.userId in reach.
+export const deviceApproveRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: tooManyRequestsHandler,
+  keyGenerator: (req: Request) => `device-approve:${req.userId ?? 'anonymous'}`,
+});

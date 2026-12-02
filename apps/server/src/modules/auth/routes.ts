@@ -1,5 +1,21 @@
 import { Router } from 'express';
-import { authRateLimit, passwordResetRateLimit, signinAccountRateLimit } from '../../middleware/rateLimit';
+import {
+  authRateLimit,
+  deviceApproveRateLimit,
+  deviceCodeRateLimit,
+  devicePollRateLimit,
+  passwordResetRateLimit,
+  signinAccountRateLimit,
+} from '../../middleware/rateLimit';
+import {
+  approveDeviceAuthorization,
+  denyDeviceAuthorization,
+  formatUserCode,
+  normalizeUserCode,
+  peekDeviceAuthorization,
+  pollDeviceAuthorization,
+  startDeviceAuthorization,
+} from './deviceCode';
 import { signAuthToken } from './jwt';
 import { requireAuth } from './middleware';
 import {
@@ -18,6 +34,8 @@ import {
   avatarSchema,
   changePasswordSchema,
   deleteAccountSchema,
+  deviceDecisionSchema,
+  deviceTokenSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
   signinSchema,
@@ -220,6 +238,149 @@ authRouter.delete('/me', requireAuth, async (req, res, next) => {
       res.status(err.status).json({ error: { code: err.code, message: err.message } });
       return;
     }
+    next(err);
+  }
+});
+
+// --- Signing a television in ----------------------------------------------
+//
+// The flow and its reasoning live in auth/deviceCode.ts. In short: the set
+// asks for a code, shows it, and polls; a phone that is already signed in
+// confirms it. Nothing is ever typed on the television.
+
+// Step one, from the television. Unauthenticated by nature -- the whole
+// point is that this set has no account yet.
+authRouter.post('/device/code', deviceCodeRateLimit, async (_req, res, next) => {
+  try {
+    const started = await startDeviceAuthorization();
+    // Built from the request rather than from WEB_ORIGIN, as the room QR is:
+    // the set has to be sent to the host it actually reached, and `trust
+    // proxy` is set so this is the public name behind Fly's edge.
+    const origin = `${_req.protocol}://${_req.get('host')}`;
+    res.status(201).json({
+      deviceCode: started.deviceCode,
+      // Formatted for a human reading it off a screen; the bare form is what
+      // the server stores and compares.
+      userCode: formatUserCode(started.userCode),
+      // Where to go if the QR cannot be scanned, and the same page with the
+      // code already filled in, which is what the QR encodes.
+      verificationUri: `${origin}/link`,
+      verificationUriComplete: `${origin}/link?code=${encodeURIComponent(formatUserCode(started.userCode))}`,
+      expiresInSeconds: started.expiresInSeconds,
+      intervalSeconds: started.intervalSeconds,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Step two, from the television: has anybody confirmed me yet?
+//
+// Every outcome but success is a 400 carrying an RFC 8628 code, so the set's
+// own logic can stay the standard one. A set that polls too fast is told to
+// slow down rather than refused outright, and a code that has run out is
+// indistinguishable from one that never existed -- see deviceCode.ts.
+authRouter.post('/device/token', devicePollRateLimit, async (req, res, next) => {
+  const parsed = deviceTokenSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: { code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message ?? 'Invalid input.' },
+    });
+    return;
+  }
+  try {
+    const result = await pollDeviceAuthorization(parsed.data.deviceCode);
+    if (result.status === 'approved') {
+      const user = await getUserById(result.userId);
+      if (!user) {
+        // The account was deleted between approval and this poll.
+        res.status(400).json({ error: { code: 'ACCESS_DENIED', message: 'That account is no longer available.' } });
+        return;
+      }
+      res.json({ token: signAuthToken(result.userId), user });
+      return;
+    }
+    const codes = {
+      pending: ['AUTHORIZATION_PENDING', 'Waiting for you to confirm on your phone.'],
+      slow_down: ['SLOW_DOWN', 'Polling too quickly — wait longer between checks.'],
+      denied: ['ACCESS_DENIED', 'Sign-in was declined.'],
+      expired: ['EXPIRED_TOKEN', 'This code has expired. Start again on your TV.'],
+    } as const;
+    const [code, message] = codes[result.status];
+    res.status(400).json({ error: { code, message } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Step three, from the phone: what am I being asked to approve?
+//
+// Lets the confirmation page say "that code is not valid" before offering a
+// button, instead of after. Returns the status and nothing else -- never the
+// device code, which is what the set polls with.
+authRouter.get('/device/pending', requireAuth, async (req, res, next) => {
+  try {
+    const pending = await peekDeviceAuthorization(normalizeUserCode(req.query.code));
+    if (!pending) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'That code is not valid, or it has expired.' } });
+      return;
+    }
+    res.json({ status: pending.status });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Step four, from the phone: yes, this is my television.
+//
+// requireAuth runs first so the limiter below can key on the account rather
+// than the address -- a venue's phones all share one WiFi, and the thing
+// being guarded here is the eight-letter code.
+authRouter.post('/device/approve', requireAuth, deviceApproveRateLimit, async (req, res, next) => {
+  const parsed = deviceDecisionSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: { code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message ?? 'Invalid input.' },
+    });
+    return;
+  }
+  try {
+    const result = await approveDeviceAuthorization(parsed.data.code, req.userId!);
+    if (result === 'unknown') {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'That code is not valid, or it has expired.' } });
+      return;
+    }
+    if (result === 'already-decided') {
+      res.status(409).json({ error: { code: 'ALREADY_DECIDED', message: 'That code has already been used.' } });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Or: no, I did not ask for this.
+//
+// Worth having rather than leaving the person to close the tab. A code they
+// did not expect is the signal that somebody sent them one, and declining
+// ends it now instead of leaving it live until it expires.
+authRouter.post('/device/deny', requireAuth, deviceApproveRateLimit, async (req, res, next) => {
+  const parsed = deviceDecisionSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: { code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message ?? 'Invalid input.' },
+    });
+    return;
+  }
+  try {
+    const result = await denyDeviceAuthorization(parsed.data.code);
+    if (result === 'unknown') {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'That code is not valid, or it has expired.' } });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (err) {
     next(err);
   }
 });

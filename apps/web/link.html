@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- bahjah.com/link: confirm, from your phone, that a television signing in
+     is yours. The TV shows a QR code and an eight-letter code; the QR opens
+     this page with the code already filled in, and typing it here is the
+     fallback for a phone that cannot scan.
+
+     DELIBERATELY UNSTYLED. This page is functional only -- it exists so the
+     device sign-in flow works end to end while the TV app's design is still
+     being drawn. The layout here is plain system type on a plain background
+     and is expected to be replaced wholesale at the design stage. What
+     should NOT change when that happens is the confirmation step itself:
+     see apps/server/src/modules/auth/deviceCode.ts for why a scan must not
+     sign a television in on its own. -->
+<script src="/assets/prefs-boot.js"></script>
+<title>Bahjah — Sign in a TV</title>
+<link rel="icon" type="image/png" href="/assets/favicon/favicon-32.png">
+<link rel="apple-touch-icon" href="/assets/favicon/apple-touch-icon.png">
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0; padding: 24px;
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; justify-content: center;
+  }
+  main { width: 100%; max-width: 420px; }
+  h1 { font-size: 22px; margin: 0 0 20px; }
+  p { margin: 0 0 16px; }
+  .code {
+    font: 700 30px/1.2 ui-monospace, "SF Mono", Menlo, monospace;
+    letter-spacing: .12em; text-align: center;
+    padding: 16px; margin: 0 0 20px;
+    border: 2px solid currentColor; border-radius: 8px;
+  }
+  button, input {
+    font: inherit; width: 100%; box-sizing: border-box;
+    padding: 14px; border-radius: 8px; margin: 0 0 12px;
+  }
+  button { border: 0; cursor: pointer; font-weight: 600; }
+  button[data-role="approve"] { background: #1a7f4b; color: #fff; }
+  button[data-role="decline"], button[data-role="submit"] { background: transparent; border: 1px solid currentColor; }
+  input { border: 1px solid currentColor; background: transparent; color: inherit; text-transform: uppercase; letter-spacing: .12em; text-align: center; }
+  [hidden] { display: none !important; }
+  .muted { opacity: .7; font-size: 14px; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1 data-i18n="title">Sign in a TV</h1>
+
+  <!-- Nothing is shown until the script decides which of these applies. -->
+  <div id="loading"><p data-i18n="loading">Checking…</p></div>
+
+  <div id="signin" hidden>
+    <p data-i18n="signinBody">Sign in to Bahjah on this phone first, then come back to confirm your TV.</p>
+    <p><a id="signin-link" href="auth.html" data-i18n="signinLink">Sign in</a></p>
+  </div>
+
+  <div id="ask" hidden>
+    <p data-i18n="askBody">Enter the code shown on your TV.</p>
+    <input id="code-input" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH">
+    <button type="button" data-role="submit" id="code-submit" data-i18n="askSubmit">Continue</button>
+  </div>
+
+  <div id="confirm" hidden>
+    <p data-i18n="confirmBody">A Bahjah TV app is asking to sign in as you.</p>
+    <div class="code" id="confirm-code"></div>
+    <p class="muted" data-i18n="confirmWarn">Only continue if this code is on a TV in front of you. If someone sent you this code, decline.</p>
+    <button type="button" data-role="approve" id="approve" data-i18n="approve">Yes, sign in this TV</button>
+    <button type="button" data-role="decline" id="decline" data-i18n="decline">No, I didn't ask for this</button>
+  </div>
+
+  <div id="result" hidden><p id="result-text"></p></div>
+</main>
+<script src="/assets/session.js"></script>
+<script src="/assets/link-device.js"></script>
+<script>
+  // Hand visibility back, which prefs-boot.js took before first paint for a
+  // visitor whose saved language is not English. In its own tag rather than
+  // inside link-device.js on purpose: a separate script still runs if that
+  // one throws, so a failure costs a flash of untranslated English instead
+  // of a blank screen. scripts/check-page-visibility.js reads the page
+  // itself, so this is also where it looks.
+  document.documentElement.style.visibility = '';
+</script>
+</body>
+</html>
