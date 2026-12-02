@@ -14,6 +14,24 @@ export const env = {
   redisUrl: required('REDIS_URL'),
   jwtSecret: required('JWT_SECRET'),
   webOrigin: process.env.WEB_ORIGIN ?? 'http://localhost:5173',
+  // Origins a packaged TV app presents, which are never bahjah.com.
+  //
+  // A Tizen or webOS app runs its own code from inside its package, so the
+  // engine reports the origin as 'file://' -- or, on several engines, the
+  // literal string 'null' -- and some WebView configurations send no Origin
+  // header at all. webOrigin above is a single string, so without this the
+  // API and, more importantly, the socket.io handshake would refuse every
+  // packaged build. A refused handshake is terminal in socket.io 4.x: the
+  // client gets one connect_error and the manager goes idle rather than
+  // retrying, so the television shows a connection error and stays there
+  // until the app is restarted.
+  //
+  // Overridable so a new platform can be added without a deploy, but the
+  // default covers the packaged cases we know about.
+  tvAppOrigins: (process.env.TV_APP_ORIGINS ?? 'null,file://')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
   // None of the three Moyasar vars are required at boot -- a deploy with
   // payments not yet configured should serve every other route normally
   // rather than crash-loop the whole app. payments/service.ts and

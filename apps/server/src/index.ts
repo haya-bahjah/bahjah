@@ -5,6 +5,7 @@ import { createServer } from 'http';
 import { Server as SocketIOServer } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-streams-adapter';
 import { env } from './config/env';
+import { corsDelegate, socketOriginCheck } from './config/origins';
 import { prisma } from './db/prisma';
 import { redis } from './db/redis';
 import { adminRouter } from './modules/admin/routes';
@@ -44,7 +45,7 @@ const app = express();
 // req.protocol always reports 'http' behind the proxy, breaking anything that
 // builds an absolute URL from the request (e.g. the room QR/join links).
 app.set('trust proxy', 1);
-app.use(cors({ origin: env.webOrigin, credentials: true }));
+app.use(cors(corsDelegate));
 // The verify hook stashes the exact raw bytes on req.rawBody, alongside the
 // normal parsed req.body -- only the Moyasar webhook route uses it, to check
 // the x-moyasar-signature HMAC against what was actually sent on the wire.
@@ -217,7 +218,8 @@ app.use(errorHandler);
 
 const httpServer = createServer(app);
 const io = new SocketIOServer(httpServer, {
-  cors: { origin: env.webOrigin, credentials: true },
+  // Origin rule and its reasoning: config/origins.ts.
+  cors: { origin: socketOriginCheck, credentials: true },
 
   // Everything below is about one thing: a phone is not a desktop browser.
   // It locks its screen, it switches from wifi to cellular walking out of a
