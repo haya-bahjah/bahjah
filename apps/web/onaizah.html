@@ -356,6 +356,9 @@ function mount(html, cls){
 }
 function $(sel){ return app.querySelector(sel); }
 function $$(sel){ return Array.prototype.slice.call(app.querySelectorAll(sel)); }
+// Where a small crop of a photo should centre (from the server; e.g. Mai's
+// face sits near the top of a tall photo). Only "NN% NN%" is accepted.
+function focusStyle(f){ return f && /^\d{1,3}% \d{1,3}%$/.test(f) ? ' style="object-position:' + f + '"' : ''; }
 function preload(url){ if (url){ var i = new Image(); i.src = url; } }
 
 function scoreChip(total, plus){
@@ -621,7 +624,7 @@ function renderR1Score(){
   );
   api('GET','/breakdown').then(function(b){
     $('#thumbs') && ($('#thumbs').innerHTML = b.round1.map(function(x){
-      return '<div class="' + (x.isCorrect ? 'ok' : '') + '"><img src="' + esc(x.photoUrl) + '" alt="' + esc(x.correctName) + '"></div>';
+      return '<div class="' + (x.isCorrect ? 'ok' : '') + '"><img src="' + esc(x.photoUrl) + '"' + focusStyle(x.focus) + ' alt="' + esc(x.correctName) + '"></div>';
     }).join(''));
   }).catch(function(){});
   loadLeaderboard('r1');
@@ -682,7 +685,7 @@ function renderPredict(){
     '<div class="bar"><i style="width:' + partProgress(pr.r2Count).toFixed(1) + '%"></i></div>' +
     '<div class="paper qcard">' + esc(cur.question) + '</div>' +
     '<div class="who"><p class="small">' + ar(cur.participantIndex + 1) + ' من ' + ar(t.people) + '</p>' +
-    '<div class="arch" id="arch"><img src="' + esc(p.photoUrl) + '" alt="' + esc(p.name) + '"></div>' +
+    '<div class="arch" id="arch"><img src="' + esc(p.photoUrl) + '"' + focusStyle(p.focus) + ' alt="' + esc(p.name) + '"></div>' +
     '<p class="pname">' + esc(p.name) + '</p><p class="ask" id="ask">تتوقعين إجابتها؟</p></div>' +
     '<div class="verdict" id="verdict"></div>' +
     '<div class="answers" id="answers">' + ORDER.map(function(a){ return '<button class="ans ' + a + '" data-a="' + a + '">' + LABEL[a] + '</button>'; }).join('') + '</div>' +
@@ -746,7 +749,7 @@ function renderSummary(q){
         var res = i.isCorrect
           ? '<span class="res c-' + i.correct + '">' + ICON.check + LABEL[i.correct] + '</span>'
           : '<span class="res" style="color:var(--sadu-500)">' + LABEL[i.correct] + ' (توقعتي ' + LABEL[i.chosen] + ')</span>';
-        return '<div class="r"><span class="av"><img src="' + esc(i.photoUrl) + '" alt=""></span><span class="nm">' + esc(i.name) + '</span>' + res + '</div>';
+        return '<div class="r"><span class="av"><img src="' + esc(i.photoUrl) + '"' + focusStyle(i.focus) + ' alt=""></span><span class="nm">' + esc(i.name) + '</span>' + res + '</div>';
       }).join('') + '</div></div>' +
       '<div class="bottom"><button class="cta" id="go">' + (last || endOfPart ? 'شوفي النتيجة' : 'السؤال التالي') + '</button></div>'
     );
@@ -799,7 +802,7 @@ function renderBreakdown(){
       '<h1 style="font-size:26px">تفاصيل نتيجتي</h1>' +
       '<div class="scroll" style="padding-bottom:20px">' +
       '<p class="lb-h">مين أنا؟</p><div class="paper plist">' + b.round1.map(function(x){
-        return '<div class="r"><span class="av"><img src="' + esc(x.photoUrl) + '" alt=""></span><span class="nm">' + esc(x.correctName) + '</span>' +
+        return '<div class="r"><span class="av"><img src="' + esc(x.photoUrl) + '"' + focusStyle(x.focus) + ' alt=""></span><span class="nm">' + esc(x.correctName) + '</span>' +
           (x.isCorrect ? '<span class="res c-YES">' + ICON.check + 'صح</span>' : '<span class="res" style="color:var(--sadu-500)">اخترتي ' + esc(x.pickedName) + '</span>') + '</div>';
       }).join('') + '</div>' +
       '<p class="lb-h">عارفكم</p>' + b.round2.map(function(q){
@@ -812,7 +815,9 @@ function renderBreakdown(){
       }).join('') +
       '</div>'
     );
-    $('#back').onclick = renderFinal;
+    // Not `onclick = renderFinal`: that passes the click event in as the game
+    // to show, and the results screen fails to draw.
+    $('#back').onclick = function(){ renderFinal(); };
   }).catch(function(e){ handleError(e, renderFinal); });
 }
 
