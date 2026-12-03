@@ -16,9 +16,10 @@ export type Answer = 'YES' | 'NO' | 'MAYBE';
 // Every player row is stamped with this, and every query filters on it.
 // Changing it clears the game: rows under any other id are deleted by the
 // sweep in routes.ts, and their phones are sent back to the name screen.
-// History: 'onaizah2026' (first tests) -> 'onaizah2026-live' -> this, both
-// times at the client's request to clear all players (2026-12-02).
-export const GAME_ID = 'onaizah2026-v3';
+// History: 'onaizah2026' (first tests) -> 'onaizah2026-live' -> '-v3' ->
+// this, each time at the client's request to clear all players (2026-12-02,
+// 2026-12-02, 2026-12-03).
+export const GAME_ID = 'onaizah2026-v4';
 export const LINK_KEY = 'onaizah2026';
 
 // The game is live until the client asks for it to be taken down. Flipping
@@ -37,6 +38,11 @@ export interface Participant {
   // to the participant's id or name on purpose: in Round 1 the photo URL must
   // not tell a curious player whose photo it is.
   photoKey: string;
+  // Where small crops of the photo (the round frames, avatars, thumbnails)
+  // should centre, as a CSS object-position. Only for photos whose face is
+  // far from the middle; the default is the centre. Never sent in Round 1,
+  // where it could hint at whose photo is on screen.
+  focus?: string;
 }
 
 // Questionnaire order. Every participant is a woman.
@@ -46,9 +52,10 @@ export const PARTICIPANTS: Participant[] = [
   { id: 'p3', name: 'أسماء', photoKey: 'f35bb5ca838d9abe' },
   { id: 'p4', name: 'علا', photoKey: '7be2c1d10743ce48' },
   { id: 'p5', name: 'هاجر', photoKey: 'cbf063eccc3022c8' },
-  { id: 'p6', name: 'عبير', photoKey: '477352cbfe45af36' },
+  { id: 'p6', name: 'عبير', photoKey: '477352cbfe45af36', focus: '50% 0%' },
   { id: 'p7', name: 'أنوار', photoKey: '3180c380dfd18b34' },
-  { id: 'p8', name: 'مي', photoKey: 'd7e63a6e1a96de3c' },
+  // Tall, narrow photo with her face near the top.
+  { id: 'p8', name: 'مي', photoKey: 'd7e63a6e1a96de3c', focus: '50% 8%' },
 ];
 
 // The order the childhood photos come up in Round 1. Deliberately not the

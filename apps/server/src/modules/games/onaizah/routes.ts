@@ -107,6 +107,7 @@ const err = (res: Response, status: number, code: string, message: string, extra
 
 const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
 const photoUrl = (participantId: string) => `/api/games/onaizah/photo/${participantById(participantId)!.photoKey}`;
+const photoFocus = (participantId: string) => participantById(participantId)!.focus ?? '50% 50%';
 
 // Folds a display name for duplicate checks: "سارة", "ساره" and " سارة "
 // are the same person as far as a leaderboard reader is concerned.
@@ -209,7 +210,7 @@ async function stateFor(player: Player) {
       questionIndex,
       participantIndex,
       question: QUESTIONS[questionIndex],
-      participant: { id: pid, name: participantById(pid)!.name, photoUrl: photoUrl(pid) },
+      participant: { id: pid, name: participantById(pid)!.name, photoUrl: photoUrl(pid), focus: photoFocus(pid) },
     };
   }
 
@@ -476,7 +477,7 @@ onaizahRouter.get('/summary/:q', async (req: PlayerRequest, res, next) => {
       const g = guesses.find((x) => x.participantId === pid);
       if (!g) return [];
       const truth = answerFor(pid, q);
-      return [{ id: pid, name: participantById(pid)!.name, photoUrl: photoUrl(pid), chosen: g.selected as Answer, correct: truth.normalized, original: truth.original, isCorrect: g.isCorrect }];
+      return [{ id: pid, name: participantById(pid)!.name, photoUrl: photoUrl(pid), focus: photoFocus(pid), chosen: g.selected as Answer, correct: truth.normalized, original: truth.original, isCorrect: g.isCorrect }];
     });
     res.json({
       questionIndex: q,
@@ -557,7 +558,7 @@ onaizahRouter.get('/breakdown', async (req: PlayerRequest, res, next) => {
     const round1 = PHOTO_ORDER.flatMap((pid) => {
       const g = guesses.find((x) => x.round === 1 && x.participantId === pid);
       if (!g) return [];
-      return [{ photoUrl: photoUrl(pid), correctName: participantById(pid)!.name, pickedName: participantById(g.selected)?.name ?? '', isCorrect: g.isCorrect }];
+      return [{ photoUrl: photoUrl(pid), focus: photoFocus(pid), correctName: participantById(pid)!.name, pickedName: participantById(g.selected)?.name ?? '', isCorrect: g.isCorrect }];
     });
     const round2 = QUESTIONS.flatMap((question, q) => {
       const items = PARTICIPANT_ORDER.flatMap((pid) => {
