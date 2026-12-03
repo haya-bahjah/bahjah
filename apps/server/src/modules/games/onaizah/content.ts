@@ -17,8 +17,9 @@ export type Answer = 'YES' | 'NO' | 'MAYBE';
 // Changing it clears the game: rows under any other id are deleted by the
 // sweep in routes.ts, and their phones are sent back to the name screen.
 // History: 'onaizah2026' (first tests) -> 'onaizah2026-live' -> '-v3' ->
-// '-v4' -> this, each time at the client's request to clear all players.
-export const GAME_ID = 'onaizah2026-v5';
+// '-v4' -> '-v5' -> this, each time at the client's request to clear all
+// players.
+export const GAME_ID = 'onaizah2026-v6';
 export const LINK_KEY = 'onaizah2026';
 
 // The game is live until the client asks for it to be taken down. Flipping
