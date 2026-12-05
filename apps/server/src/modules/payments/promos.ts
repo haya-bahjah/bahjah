@@ -94,6 +94,17 @@ export const PROMOS: Record<string, PromoCode> = {
     endsAt: '2100-01-01T00:00:00+03:00',
     label: { en: 'SSCI — 24 hours free', ar: 'SSCI — ٢٤ ساعة مجانًا' },
   },
+  // UOFA: the same terms as UCL and SSCI -- 24 hours of every game, free,
+  // from the moment it is redeemed, once per account. Live from midnight
+  // starting 5 December 2026, Riyadh time. No end date: it runs until it is
+  // taken out of PROMOS or endsAt is moved.
+  UOFA: {
+    code: 'UOFA',
+    grantHours: 24,
+    startsAt: '2026-12-05T00:00:00+03:00',
+    endsAt: '2100-01-01T00:00:00+03:00',
+    label: { en: 'UOFA — 24 hours free', ar: 'UOFA — ٢٤ ساعة مجانًا' },
+  },
 };
 
 // What a redemption is worth to this account, right now.
