@@ -494,6 +494,17 @@ body.auc-pointer .auc-tv-ctrl, .auc-tv-ctrl:focus-within{ opacity:1; }
 .tvx-counts .row.is-lead .track i{ background:var(--auc-ink); }
 .tvx-counts .row b{ font-size:40px; text-align:end; }
 .tvx-counts .row .nm{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* A crowded room (more than ten players): two columns of slim rows, and a
+   tighter leaderboard, so all of them fit on the screen at once. */
+.is-crowded .tvx-counts{ display:grid; grid-template-columns:1fr 1fr; gap:6px 28px; }
+.is-crowded .tvx-counts .row{ grid-template-columns:30px 130px 1fr 40px 16px; gap:8px; font-size:15px; }
+.is-crowded .tvx-counts .row .track{ height:16px; }
+.is-crowded .tvx-counts .row b{ font-size:22px; }
+.is-crowded .auc-tv-lb{ gap:3px; font-size:14px; }
+.is-crowded .auc-tv-lb .auc-num{ font-size:16px; }
+.is-crowded .tvx-final-side{ padding:36px 44px; gap:12px; }
+.is-crowded .tvx-final-side h1{ font-size:64px; }
+.is-crowded .tvx-final-side .auc-ranks{ display:grid; grid-template-columns:1fr 1fr; column-gap:32px; row-gap:2px; font-size:15px; padding:12px 18px; }
 .tvx-lists{ display:grid; grid-template-columns:repeat(auto-fill, minmax(260px,1fr)); gap:12px; overflow:auto; min-height:0; flex:1; align-content:start; }
 .tvx-list{ border:2px solid var(--auc-ink); border-radius:var(--auc-radius); padding:12px; display:flex; flex-direction:column; gap:8px; background:rgba(255,255,255,.25); }
 .tvx-list h3{ display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:18px; font-weight:800; }

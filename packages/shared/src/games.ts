@@ -136,12 +136,13 @@ export interface RoomSummary {
   // work it out from the game name.
   hostPlays: boolean;
   // The private event this room was opened for, or null for an ordinary room.
-  // An event room is shown in the event's language and takes up to
-  // maxPlayers players instead of the game's usual limit.
+  // An event room is shown in the event's language ('both': each player
+  // picks their own) and takes up to maxPlayers players instead of the
+  // game's usual limit.
   event?: {
     id: string;
     title: { en: string; ar: string };
-    lang: 'en' | 'ar';
+    lang: 'en' | 'ar' | 'both';
     maxPlayers: number;
   } | null;
   members: RoomMemberSummary[];

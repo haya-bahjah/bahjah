@@ -213,6 +213,14 @@ app.get('/event/onaizah2026', (_req, res) => {
   res.sendFile(path.join(webDir, 'onaizah.html'));
 });
 app.get('/event/:linkKey', (_req, res) => res.sendFile(path.join(webDir, 'event.html')));
+// Al Muhaidib Group's event (January 14, 2027) has a short address of its
+// own. The page reads the last path segment as the link key, so it is the
+// same page as /event/almuhaidib; taking the event out of events/registry.ts
+// turns both off.
+app.get('/almuhaidib', (_req, res) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.sendFile(path.join(webDir, 'event.html'));
+});
 // Join any game by typing its code, for a phone that cannot scan the QR code.
 app.get('/play', (_req, res) => res.sendFile(path.join(webDir, 'play.html')));
 // A Welcome to a Saudi Home player's shareable result: bahjah.com/home/<token>.

@@ -3,6 +3,7 @@ import { prisma } from '../../../db/prisma';
 import { requireAuth } from '../../auth/middleware';
 import { isRoomMember, RoomError } from '../../rooms/service';
 import {
+  getEventTriviaBank,
   getTriviaRoomConfig,
   normalizeDifficulties,
   replaceCustomQuestions,
@@ -42,6 +43,13 @@ triviaRouter.get('/rooms/:code/config', requireAuth, async (req, res, next) => {
   try {
     const room = await loadRoomForConfig(code, req.userId!);
     const isHost = room.hostId === req.userId;
+    // A private event's room plays the event's own questions: there is
+    // nothing for the host to pick, and the lobby shows the fixed category.
+    const eventBank = await getEventTriviaBank(code);
+    if (eventBank) {
+      res.json({ config: null, poolSize: eventBank.questions.length, isHost, eventBank: { title: eventBank.title, count: eventBank.questions.length } });
+      return;
+    }
     const config = await getTriviaRoomConfig(code);
     const poolSize = config ? (await resolveTriviaPool(code, config)).length : 0;
 
@@ -85,6 +93,10 @@ triviaRouter.patch('/rooms/:code/config', requireAuth, async (req, res, next) =>
     }
     if (room.status !== 'lobby') {
       res.status(409).json({ error: { code: 'INVALID_STATUS', message: 'This room has already started or ended.' } });
+      return;
+    }
+    if (await getEventTriviaBank(code)) {
+      res.status(409).json({ error: { code: 'EVENT_QUESTIONS', message: 'This event plays its own questions.' } });
       return;
     }
 
