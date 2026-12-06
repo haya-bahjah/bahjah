@@ -169,7 +169,7 @@
     const lang = LANG_ATTR();
     box.innerHTML = `
       <div class="personal-result">
-        <div class="q-text" style="min-height:auto;">${lang === 'ar' ? `أنهى المضيف هذه اللعبة (الرمز: ${code})` : `Host has ended this game (code: ${code})`}</div>
+        <div class="q-text" style="min-height:auto;">${lang === 'ar' ? `أنهى المضيف هذه اللعبة (الرمز: ${code.length === 5 ? code.slice(0, 4) : code})` : `Host has ended this game (code: ${code.length === 5 ? code.slice(0, 4) : code})`}</div>
         <a href="bahjah-landing.html" class="btn btn-primary" style="display:inline-block; margin-top:20px; text-decoration:none;">${lang === 'ar' ? 'العودة إلى بهجة' : 'Back to Bahjah'}</a>
       </div>
     `;

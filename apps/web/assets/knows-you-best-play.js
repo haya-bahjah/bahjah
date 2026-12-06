@@ -172,7 +172,7 @@
     closePhoneScreen();
     const lang = LANG_ATTR();
     box.innerHTML = `
-      <div class="q-text">${lang === 'ar' ? `أنهى المضيف هذه اللعبة (الرمز: ${code})` : `Host has ended this game (code: ${code})`}</div>
+      <div class="q-text">${lang === 'ar' ? `أنهى المضيف هذه اللعبة (الرمز: ${code.length === 5 ? code.slice(0, 4) : code})` : `Host has ended this game (code: ${code.length === 5 ? code.slice(0, 4) : code})`}</div>
       <a href="bahjah-landing.html" class="bh-btn bh-btn--hot bh-btn--md" style="display:block; width:fit-content; margin:20px auto 0; text-decoration:none;">${lang === 'ar' ? 'العودة إلى بهجة' : 'Back to Bahjah'}</a>
     `;
   }

@@ -29,6 +29,10 @@
   .go:hover{background:var(--lobby-green-dark)}
   .go:disabled{background:var(--sand-200);color:var(--ink-300);box-shadow:none;cursor:not-allowed}
   html[dir="rtl"] .go .ic{transform:scaleX(-1)}
+  /* One code, several open games (an event's shared code): pick one. */
+  .pick{display:flex;flex-direction:column;gap:12px}
+  .pick[hidden], .go[hidden]{display:none}
+  .pick__title{font:600 18px/1.3 var(--font-body)}
 </style>
 </head>
 <body>
@@ -56,6 +60,9 @@
       <span class="field__box"><input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. HY4K" required></span>
       <span class="field__hint" id="hint"></span>
     </label>
+    <div class="pick" id="pick" hidden>
+      <div class="pick__title" data-t="pick">Which game?</div>
+    </div>
     <button class="go" type="submit" id="go"><span data-t="go">Continue</span><span class="ic" style="--i:url(/assets/saudi-home/icons/arrow-right.svg);--s:20px"></span></button>
   </form>
 </div>
@@ -63,10 +70,17 @@
 (function () {
   const COPY = {
     en: { title: 'Join a game', lede: 'Enter the code shown on the big screen.', label: 'Game code', go: 'Continue', ph: 'e.g. HY4K',
-      missing: 'We could not find a game with that code. Check the big screen and try again.' },
+      missing: 'We could not find a game with that code. Check the big screen and try again.', pick: 'Which game?' },
     ar: { title: 'انضم إلى لعبة', lede: 'أدخل الرمز الظاهر على الشاشة الكبيرة.', label: 'رمز اللعبة', go: 'متابعة', ph: 'مثلاً HY4K',
-      missing: 'لم نجد لعبة بهذا الرمز. تحقق من الشاشة الكبيرة وحاول مرة أخرى.' },
+      missing: 'لم نجد لعبة بهذا الرمز. تحقق من الشاشة الكبيرة وحاول مرة أخرى.', pick: 'أي لعبة؟' },
   };
+  // The games an event's shared code can stand for.
+  const GAME_NAMES = {
+    trivia: { en: 'Trivia', ar: 'سؤال و جواب' },
+    auction: { en: 'Auction', ar: 'مزاد' },
+    'knows-you-best': { en: 'Knows You Best', ar: 'عارفكم' },
+  };
+  let rooms = null;
   let lang = document.documentElement.getAttribute('lang') === 'ar' ? 'ar' : 'en';
   function applyLang() {
     document.documentElement.setAttribute('lang', lang);
@@ -74,6 +88,7 @@
     document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = COPY[lang][el.dataset.t]; });
     document.getElementById('code').placeholder = COPY[lang].ph;
     if (hint.classList.contains('is-error')) hint.textContent = COPY[lang].missing;
+    if (rooms) showPick(rooms);
     document.dispatchEvent(new CustomEvent('bahjah:lang-change', { detail: { lang } }));
   }
   // The Bahjah bar's EN / ع.
@@ -88,6 +103,28 @@
   document.documentElement.style.visibility = '';
   const input = document.getElementById('code');
   const go = document.getElementById('go');
+  const pick = document.getElementById('pick');
+  const lobbyUrl = (r) => `/${r.gameType}-lobby.html?code=${encodeURIComponent(r.code)}`;
+  // A button per open game, under the code.
+  function showPick(list) {
+    pick.querySelectorAll('a').forEach((a) => a.remove());
+    list.forEach((r) => {
+      const a = document.createElement('a');
+      a.className = 'go';
+      a.href = lobbyUrl(r);
+      a.style.textDecoration = 'none';
+      a.textContent = (GAME_NAMES[r.gameType] || { en: r.gameType, ar: r.gameType })[lang];
+      pick.appendChild(a);
+    });
+    pick.hidden = false;
+    go.hidden = true;
+  }
+  input.addEventListener('input', () => {
+    if (!rooms) return;
+    rooms = null;
+    pick.hidden = true;
+    go.hidden = false;
+  });
   const prefill = new URLSearchParams(location.search).get('code');
   if (prefill) input.value = prefill;
   input.focus();
@@ -101,14 +138,22 @@
     try {
       const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/lookup`);
       if (!res.ok) throw new Error('not found');
-      const { gameType } = await res.json();
-      location.href = `/${gameType}-lobby.html?code=${encodeURIComponent(code)}`;
+      const data = await res.json();
+      if (Array.isArray(data.rooms)) {
+        rooms = data.rooms;
+        go.disabled = false;
+        showPick(rooms);
+        return;
+      }
+      location.href = lobbyUrl({ gameType: data.gameType, code: data.code || code });
     } catch (err) {
       hint.textContent = COPY[lang].missing;
       hint.classList.add('is-error');
       go.disabled = false;
     }
   });
+  // Sent here with a code (bahjah.com/j/<event code>): look it up at once.
+  if (prefill) document.getElementById('f').requestSubmit();
 })();
 </script>
 <script src="/assets/theme-toggle.js"></script>

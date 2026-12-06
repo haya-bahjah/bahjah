@@ -428,7 +428,7 @@
       mount.innerHTML = `
         <div class="kyb-stage">
           <h2 class="kyb-stage-title">${lang === 'ar' ? 'انتهت الغرفة' : 'Room ended'}</h2>
-          <p class="kyb-quip">${lang === 'ar' ? `أنهيت هذه اللعبة (الرمز: ${code}).` : `You ended this game (code: ${code}).`}</p>
+          <p class="kyb-quip">${lang === 'ar' ? `أنهيت هذه اللعبة (الرمز: ${code.length === 5 ? code.slice(0, 4) : code}).` : `You ended this game (code: ${code.length === 5 ? code.slice(0, 4) : code}).`}</p>
         </div>
       `;
       return;

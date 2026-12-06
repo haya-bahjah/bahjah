@@ -49,6 +49,11 @@
   }
   const params = new URLSearchParams(location.search);
   const code = (params.get('code') || '').toUpperCase();
+  // The code as a person should see it before the room has answered. Every
+  // ordinary code is four letters; a private event's fixed codes are its
+  // shared four-letter code plus one hidden letter for the game
+  // (events/registry.ts, EventGame.roomCode), so only the four are shown.
+  const displayCode = (c) => (c.length === 5 ? c.slice(0, 4) : c);
   const gameType = document.body.dataset.game;
   const gamePage = document.body.dataset.gamePage;
   const guestJoinEnabled = document.body.dataset.guestJoin === 'true';
@@ -351,7 +356,7 @@
         BahjahSession.rememberGuestProfile({ name: nickname, avatar: guestAvatar });
         token = data.token;
         me = data.user;
-        showGate(LANG_ATTR() === 'ar' ? `جارٍ الانضمام إلى الغرفة ${code}…` : `Joining room ${code}…`);
+        showGate(LANG_ATTR() === 'ar' ? `جارٍ الانضمام إلى الغرفة ${displayCode(code)}…` : `Joining room ${displayCode(code)}…`);
         proceedWithRoom(data.room);
       })
       .catch(() => {
@@ -373,7 +378,7 @@
   }
 
   function joinWithToken() {
-    showGate(LANG_ATTR() === 'ar' ? `جارٍ الانضمام إلى الغرفة ${code}…` : `Joining room ${code}…`);
+    showGate(LANG_ATTR() === 'ar' ? `جارٍ الانضمام إلى الغرفة ${displayCode(code)}…` : `Joining room ${displayCode(code)}…`);
 
     // Real accounts go through the no-arg fetchMe() so their cached
     // bahjah_user stays refreshed exactly as before; a returning guest
@@ -613,6 +618,9 @@
   function render() {
     if (!latestRoom || !me) return;
 
+    // A private event may show one branded code on every room in place of
+    // the room's own (events/registry.ts, GameEvent.roomCode).
+    const shownCode = (latestRoom.event && latestRoom.event.roomCode) || latestRoom.code;
     const codeEls = document.querySelectorAll('.room-code-text');
     codeEls.forEach((el) => {
       // A room code is an identifier, not prose. The tile layout lays its
@@ -631,7 +639,7 @@
         // pasted code will not find the room. So the tiles are decorative
         // and unselectable, and a visually-hidden copy of the plain code is
         // what a selection actually picks up.
-        const plain = String(latestRoom.code);
+        const plain = String(shownCode);
         el.innerHTML =
           `<span class="room-code-plain">${plain}</span>` +
           plain
@@ -639,7 +647,7 @@
             .map((ch) => `<span aria-hidden="true" style="user-select:none;">${ch}</span>`)
             .join('');
       } else {
-        el.textContent = latestRoom.code;
+        el.textContent = shownCode;
       }
     });
 
