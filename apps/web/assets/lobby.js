@@ -15,6 +15,9 @@
   const LANG = document.documentElement.getAttribute('lang') === 'ar' ? 'ar' : 'en';
   const params = new URLSearchParams(location.search);
   const code = (params.get('code') || '').toUpperCase();
+  // A private event's fixed codes are its four-letter shared code plus a
+  // hidden letter for the game (events/registry.ts); only the four are shown.
+  const shownCode = code.length === 5 ? code.slice(0, 4) : code;
   const mount = document.getElementById('lobby-strip');
   if (!code || !mount) return;
 
@@ -30,8 +33,8 @@
   const token = realToken || BahjahSession.getGuestToken();
   if (!token) {
     mount.innerHTML = LANG === 'ar'
-      ? `سجّل الدخول للانضمام إلى الغرفة <strong>${code}</strong>. <a href="auth.html">تسجيل الدخول</a>`
-      : `Sign in to join room <strong>${code}</strong>. <a href="auth.html">Sign in</a>`;
+      ? `سجّل الدخول للانضمام إلى الغرفة <strong>${shownCode}</strong>. <a href="auth.html">تسجيل الدخول</a>`
+      : `Sign in to join room <strong>${shownCode}</strong>. <a href="auth.html">Sign in</a>`;
     return;
   }
 
@@ -52,7 +55,7 @@
     return LANG === 'ar' ? 'إعادة الاتصال… · ' : 'Reconnecting… · ';
   }
 
-  mount.textContent = LANG === 'ar' ? `جارٍ الاتصال بالغرفة ${code}…` : `Connecting to room ${code}…`;
+  mount.textContent = LANG === 'ar' ? `جارٍ الاتصال بالغرفة ${shownCode}…` : `Connecting to room ${shownCode}…`;
 
   (realToken ? BahjahSession.fetchMe() : BahjahSession.fetchMe(token))
     .then((user) => {
@@ -117,12 +120,14 @@
 
   function statusLabel() {
     if (!latestRoom) return '';
+    // A private event's rooms may show its one branded code (GameEvent.roomCode).
+    const shown = (latestRoom.event && latestRoom.event.roomCode) || latestRoom.code;
     const names = latestRoom.members.map((m) => (m.isHost ? `★ ${m.displayName}` : m.displayName)).join(', ');
     if (latestRoom.status === 'ended') {
-      return LANG === 'ar' ? `انتهت الغرفة ${latestRoom.code}.` : `Room ${latestRoom.code} has ended.`;
+      return LANG === 'ar' ? `انتهت الغرفة ${shown}.` : `Room ${shown} has ended.`;
     }
     const detail = latestState && latestState.data && latestState.data.message ? ` — ${latestState.data.message}` : '';
-    return LANG === 'ar' ? `الغرفة ${latestRoom.code} · قيد اللعب${detail}` : `Room ${latestRoom.code} · in progress${detail}`;
+    return LANG === 'ar' ? `الغرفة ${shown} · قيد اللعب${detail}` : `Room ${shown} · in progress${detail}`;
   }
 
   function makeButton(label, onClick) {

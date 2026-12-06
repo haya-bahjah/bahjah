@@ -239,7 +239,7 @@
 <script src="assets/auction-ui.js?v=20261031"></script>
 <script src="assets/lobby-room.js"></script>
 <script src="assets/auction-lobby-config.js?v=20261019"></script>
-<script src="assets/auction-host-console.js?v=20261028"></script>
+<script src="assets/auction-host-console.js?v=20261206"></script>
 <script>
 let lang = document.documentElement.getAttribute('lang') === 'ar' ? 'ar' : 'en';
 const code = (new URLSearchParams(location.search).get('code') || '').toUpperCase();
@@ -372,7 +372,10 @@ function paintLobby(){
   const countText = `${U.num(players.length)} / ${U.num(maxPlayers)}`;
   document.getElementById('phone-count').textContent = countText;
   document.querySelectorAll('[data-player-count]').forEach((el) => { el.textContent = countText; });
-  document.querySelectorAll('[data-short-link]').forEach((el) => { el.textContent = `${location.host}/j/${room.code}`.replace(/^www\./, ''); });
+  // A private event's rooms may all show its one branded code
+  // (GameEvent.roomCode); bahjah.com/j/<that code> asks which game.
+  const shownCode = (room.event && room.event.roomCode) || room.code;
+  document.querySelectorAll('[data-short-link]').forEach((el) => { el.textContent = `${location.host}/j/${shownCode}`.replace(/^www\./, ''); });
   document.querySelectorAll('.room-qr-img').forEach((img) => { if (!img.src) img.src = `/api/rooms/${encodeURIComponent(room.code)}/qr.svg`; });
 
   // 02: your paddle drawn biggest, everyone else's smaller, plus an empty

@@ -13,9 +13,11 @@ import {
   getRoomSummary,
   isRoomMember,
   joinRoom,
+  openRoomsForEventCode,
   RoomError,
   uniqueDisplayName,
 } from './service';
+import { getEventByRoomCode } from '../events/registry';
 import { createRoomSchema, guestJoinSchema } from './validation';
 
 // Codes reach us pasted from wherever the player copied them, and a copy
@@ -61,8 +63,22 @@ roomsRouter.post('/', requireAuth, createRoomRateLimit, async (req, res, next) =
 roomsRouter.get('/:code/lookup', async (req, res, next) => {
   const code = normalizeRoomCode(req.params.code);
   try {
+    // An event's shared code (GameEvent.roomCode) stands for its open rooms,
+    // one per game: with one open it is that room, with several the page
+    // asks which game.
+    const event = getEventByRoomCode(code);
+    if (event) {
+      const rooms = await openRoomsForEventCode(event);
+      if (rooms.length === 0) throw new RoomError('ROOM_NOT_FOUND', 'No room with that code.', 404);
+      if (rooms.length === 1) {
+        res.json({ gameType: rooms[0].gameType, code: rooms[0].code });
+        return;
+      }
+      res.json({ rooms });
+      return;
+    }
     const gameType = await getRoomGameType(code);
-    res.json({ gameType });
+    res.json({ gameType, code });
   } catch (err) {
     if (err instanceof RoomError) {
       res.status(err.status).json({ error: { code: err.code, message: err.message } });

@@ -35,6 +35,13 @@ export interface EventGame {
   // pool for the event's Trivia rooms, and the host's category picker is
   // replaced by a fixed category (trivia/config.ts, trivia-lobby-config.js).
   triviaBank?: { title: { en: string; ar: string }; questions: TriviaQuestion[] };
+  // The fixed code this game's room is stored under, for an event whose rooms
+  // all show one branded code (GameEvent.roomCode). Every room needs a code of
+  // its own, so each game keeps a hidden letter after the shared one: an
+  // event can have one open room per game, and opening the game again
+  // replaces it (rooms/service.ts, claimEventRoomCode). Five characters, so
+  // the four-letter random codes can never take it.
+  roomCode?: string;
 }
 
 export interface GameEvent {
@@ -45,6 +52,15 @@ export interface GameEvent {
   games: EventGame[];
   // Shown on the event's landing page and the lobby.
   title: { en: string; ar: string };
+  // The client's logo, drawn in place of the title on the event's page:
+  // `src` for the dark theme, `srcLight` (dark ink) for the light one.
+  logo?: { src: string; srcLight: string };
+  // The one code every room of the event shows (on the big screen, in the
+  // short link), in place of its own. Typed at bahjah.com/play or opened as
+  // bahjah.com/j/<roomCode>, it finds the event's open rooms and asks which
+  // game when more than one is open. Its games each set their own
+  // EventGame.roomCode, starting with this one.
+  roomCode?: string;
   // The language every screen of the event's rooms is shown in, or 'both':
   // the page opens in the visitor's language and every player can switch on
   // their own phone, as in an ordinary room.
@@ -72,12 +88,15 @@ const EVENTS: GameEvent[] = [
         minPlayers: 2,
         maxPlayers: 25,
         triviaBank: { title: ALMUHAIDIB_CATEGORY, questions: ALMUHAIDIB_TRIVIA },
+        roomCode: 'MHDBT',
       },
-      { gameType: 'auction', minPlayers: 3, maxPlayers: 25 },
-      { gameType: 'knows-you-best', minPlayers: 3, maxPlayers: 25 },
+      { gameType: 'auction', minPlayers: 3, maxPlayers: 25, roomCode: 'MHDBA' },
+      { gameType: 'knows-you-best', minPlayers: 3, maxPlayers: 25, roomCode: 'MHDBK' },
     ],
     title: { en: 'Al Muhaidib Group', ar: 'مجموعة المهيدب' },
+    logo: { src: '/assets/logos/almuhaidib-logo.png', srcLight: '/assets/logos/almuhaidib-logo-ink.png' },
     lang: 'both',
+    roomCode: 'MHDB',
   },
 ];
 
@@ -100,4 +119,15 @@ export function getEventGame(eventId: string | null | undefined, gameType: GameT
 // choose their own.
 export function eventFixedLang(event: GameEvent | null): 'en' | 'ar' | null {
   return event && event.lang !== 'both' ? event.lang : null;
+}
+
+// The event whose shared room code this is (GameEvent.roomCode), if any.
+export function getEventByRoomCode(code: string): GameEvent | null {
+  return EVENTS.find((e) => e.roomCode === code) ?? null;
+}
+
+// Every code an event reserves: its shared code and each game's own. The
+// random room codes skip these.
+export function isReservedRoomCode(code: string): boolean {
+  return EVENTS.some((e) => e.roomCode === code || e.games.some((g) => g.roomCode === code));
 }

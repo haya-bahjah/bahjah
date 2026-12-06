@@ -4,7 +4,7 @@ import { signGuestToken, verifyAuthToken } from '../auth/jwt';
 import { createGuestUser, getUserById } from '../auth/service';
 import { createRoomRateLimit } from '../../middleware/rateLimit';
 import { getConnectedUserIds } from '../rooms/presence';
-import { createRoom, getRoomSummary, RoomError } from '../rooms/service';
+import { createRoom, findOpenEventRoom, getRoomSummary, RoomError } from '../rooms/service';
 import { eventFixedLang, getEventByLinkKey } from './registry';
 
 export const eventsRouter = Router();
@@ -23,6 +23,7 @@ eventsRouter.get('/:linkKey', (req, res) => {
   res.json({
     event: {
       title: event.title,
+      logo: event.logo ?? null,
       lang: event.lang,
       gameType: first.gameType,
       maxPlayers: first.maxPlayers,
@@ -79,7 +80,12 @@ eventsRouter.post('/:linkKey/rooms', createRoomRateLimit, async (req, res, next)
       guest = { token: signGuestToken(user.id), user };
     }
 
-    const room = await createRoom(hostId, game.gameType, 'tv', event.id);
+    // A game with a fixed code has one room at a time. Its own host pressing
+    // the game again (a reload, a trip back to the event page) goes back to
+    // that room rather than ending it; anyone else opens a fresh one, which
+    // takes the code over (rooms/service.ts, claimEventRoomCode).
+    const open = game.roomCode ? await findOpenEventRoom(game.roomCode) : null;
+    const room = open && open.hostId === hostId ? open : await createRoom(hostId, game.gameType, 'tv', event.id);
     const summary = await getRoomSummary(room.code, await getConnectedUserIds(room.code));
     res.status(201).json({ room: summary, ...(guest ? { token: guest.token, user: guest.user } : {}) });
   } catch (err) {
