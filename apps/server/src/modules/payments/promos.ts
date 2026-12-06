@@ -94,6 +94,18 @@ export const PROMOS: Record<string, PromoCode> = {
     endsAt: '2100-01-01T00:00:00+03:00',
     label: { en: 'SSCI — 24 hours free', ar: 'SSCI — ٢٤ ساعة مجانًا' },
   },
+  // UOFA: 24 hours of every game, free, from the moment it is redeemed, once
+  // per account. Opened 5 December 2026 and cancelled by the owner on 6
+  // December 2026: endsAt is the cancellation, so the code now answers
+  // "expired" rather than "no such code". Grants redeemed before then run out
+  // on their own within 24 hours.
+  UOFA: {
+    code: 'UOFA',
+    grantHours: 24,
+    startsAt: '2026-12-05T00:00:00+03:00',
+    endsAt: '2026-12-06T13:00:00+03:00',
+    label: { en: 'UOFA — 24 hours free', ar: 'UOFA — ٢٤ ساعة مجانًا' },
+  },
 };
 
 // What a redemption is worth to this account, right now.

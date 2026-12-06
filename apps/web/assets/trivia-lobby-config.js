@@ -30,9 +30,13 @@
   let saveError = '';
   let initialized = false;
   let loadingConfig = false;
+  // A private event's own question set ({ title:{en,ar}, count }), sent by
+  // the server for a room opened from an event that brought one. It is the
+  // whole game: no difficulty, no category picker, nothing to save.
+  let eventBank = null;
 
   function authHeaders(json) {
-    const token = BahjahSession.getToken();
+    const token = BahjahSession.getActiveToken();
     const headers = { Authorization: `Bearer ${token}` };
     if (json) headers['Content-Type'] = 'application/json';
     return headers;
@@ -124,6 +128,11 @@
       if (cfgRes.ok) {
         const cfgData = await cfgRes.json();
         poolSize = cfgData.poolSize ?? 0;
+        if (cfgData.eventBank) {
+          eventBank = cfgData.eventBank;
+          render();
+          return;
+        }
         if (cfgData.config) {
           hasSavedConfig = true;
           difficulties = new Set(cfgData.config.difficulties || [cfgData.config.difficulty || 'medium']);
@@ -242,8 +251,34 @@
     return `<div class="cfg-pool-banner ok">${t(`${poolSize} questions ready — game will play 10.`, `${poolSize} سؤال جاهز -- ستُلعب 10 أسئلة.`)}</div>`;
   }
 
+  function eventBankLabel() {
+    return LANG_ATTR() === 'ar' ? eventBank.title.ar : eventBank.title.en;
+  }
+
   function render() {
     updateStartButtons();
+
+    if (eventBank) {
+      if (!isHost) {
+        panel.style.display = 'none';
+        if (readonly) {
+          readonly.style.display = 'block';
+          readonly.textContent = t(`Category: ${eventBankLabel()}`, `الفئة: ${eventBankLabel()}`);
+        }
+        return;
+      }
+      if (readonly) readonly.style.display = 'none';
+      panel.style.display = 'block';
+      panel.innerHTML = `
+        <div class="cfg-section-label">${t('Category', 'الفئة')}</div>
+        <div class="cfg-cat-grid"><span class="cfg-cat-chip active"><span>${eventBankLabel()}</span></span></div>
+        <div class="cfg-pool-banner ok">${t(
+          `${eventBank.count} questions ready — each game plays 10.`,
+          `${eventBank.count} سؤالاً جاهزاً -- كل لعبة 10 أسئلة.`
+        )}</div>
+      `;
+      return;
+    }
 
     if (!isHost) {
       panel.style.display = 'none';
