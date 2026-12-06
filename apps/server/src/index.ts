@@ -219,6 +219,12 @@ app.get('/event/:linkKey', (_req, res) => res.sendFile(path.join(webDir, 'event.
 // own. The page reads the last path segment as the link key, so it is the
 // same page as /event/almuhaidib; taking the event out of events/registry.ts
 // turns both off.
+// The event's leaderboard across its games (events/leaderboard.ts); the
+// page reads the link key off the path, as event.html does.
+app.get(['/almuhaidib/leaderboard', '/event/:linkKey/leaderboard'], (_req, res) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.sendFile(path.join(webDir, 'event-leaderboard.html'));
+});
 app.get('/almuhaidib', (_req, res) => {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.sendFile(path.join(webDir, 'event.html'));
