@@ -312,12 +312,18 @@ boxes.forEach((input, i) => {
   });
 });
 const typedCode = () => boxes.map((b) => b.value).join('').toUpperCase();
+// A private event's room is stored under its shared code plus one hidden
+// letter for the game (MHDBA; events/registry.ts), and the boxes hold only
+// the shared four. Those four are this room, not a different code.
+const isThisRoom = (typed) => typed === code || (code.length === 5 && typed === code.slice(0, 4));
 document.addEventListener('click', (e) => {
   if (!e.target.closest('#guest-join-btn')) return;
   const typed = typedCode();
-  if (typed && typed !== code) {
+  if (typed && !isThisRoom(typed)) {
     e.stopPropagation();
-    location.href = `auction-lobby.html?code=${encodeURIComponent(typed)}`;
+    // The short join link finds which game the code is (and, for an event's
+    // shared code, asks which of its games).
+    location.href = `/j/${encodeURIComponent(typed)}`;
   }
 }, true);
 // Signed in already, or no code at all: the join form still shows, with the
