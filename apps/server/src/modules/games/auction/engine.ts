@@ -3,6 +3,7 @@ import { GameActionError, type GameEngine, type GameEngineContext, type GameEngi
 import type { AuctionCategory } from './categoryBank';
 import {
   addPlayedAuctionCategories,
+  auctionRoomDefaults,
   clearAuctionRoomConfig,
   drawAuctionCategories,
   getPlayedAuctionCategories,
@@ -81,6 +82,10 @@ interface AuctionData {
   // The language the lots are shown in on every screen. Games started
   // before it existed have none and play in English.
   language?: AuctionLanguage;
+  // Every screen starts in `language`, but each may switch to its own during
+  // play and then shows the lots in it (a private event whose players pick
+  // their own language; config.ts, auctionRoomDefaults).
+  perScreenLanguage?: boolean;
   // The players, in seating order, fixed for the whole game.
   order: string[];
   // How long everyone gets to write, copied out of the room's config at the
@@ -106,6 +111,7 @@ interface AuctionClientView {
   roundIndex: number;
   currentCategory?: { id: string; name: string; nameAr: string };
   language: AuctionLanguage;
+  perScreenLanguage?: boolean;
   order: string[];
   answerSeconds: number;
   // While the lot is being written: everyone's live count, and only the
@@ -284,16 +290,17 @@ export const auctionEngine: GameEngine<AuctionData, AuctionAction> = {
 
   async loadConfig(code) {
     const stored = await getAuctionRoomConfig(code);
-    const config: AuctionRoomConfig = stored ?? defaultAuctionConfig();
+    const defaults = await auctionRoomDefaults(code);
+    const config: AuctionRoomConfig = stored ?? defaults.config;
     // Drawn here rather than in createInitialState because what this room
     // has already played lives in Redis: a New game deals lots it has not seen.
     const drawn = drawAuctionCategories(resolveAuctionPool(config), config.rounds, await getPlayedAuctionCategories(code));
     await addPlayedAuctionCategories(code, drawn.map((c) => c.id));
-    return { config, drawn };
+    return { config, drawn, perScreenLanguage: defaults.perScreenLanguage };
   },
 
   createInitialState(ctx) {
-    const loaded = ctx.config as { config: AuctionRoomConfig; drawn: AuctionCategory[] } | undefined;
+    const loaded = ctx.config as { config: AuctionRoomConfig; drawn: AuctionCategory[]; perScreenLanguage?: boolean } | undefined;
     const config = loaded?.config ?? defaultAuctionConfig();
     const shuffled = loaded?.drawn ?? [];
     const players = playableMembers(ctx);
@@ -304,6 +311,7 @@ export const auctionEngine: GameEngine<AuctionData, AuctionAction> = {
         totalRounds: shuffled.length,
         roundIndex: -1,
         language: config.language === 'ar' ? 'ar' : 'en',
+        ...(loaded?.perScreenLanguage ? { perScreenLanguage: true } : {}),
         order: players.map((m) => m.userId),
         answerSeconds: config.answerSeconds,
         scores: zeroed(),
@@ -407,6 +415,7 @@ export const auctionEngine: GameEngine<AuctionData, AuctionAction> = {
       roundIndex: data.roundIndex,
       currentCategory: data.currentCategory,
       language: data.language === 'ar' ? 'ar' : 'en',
+      ...(data.perScreenLanguage ? { perScreenLanguage: true } : {}),
       order: data.order,
       answerSeconds: data.answerSeconds,
       counts: data.answers ? countsOf(data) : undefined,
