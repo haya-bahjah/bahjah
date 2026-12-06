@@ -395,6 +395,35 @@ model GameHistoryEntry {
   @@index([hostId, playedAt])
 }
 
+// A private event's record of its games, for its leaderboard and the report
+// the client takes away afterwards: one row per player per finished game
+// (events/leaderboard.ts). Snapshotted like GameHistoryEntry -- names and
+// scores as they stood when the game ended, nothing foreign-keyed -- and
+// never deleted with the room. userId is the player's identity for the
+// evening: a phone keeps its guest pass from one game to the next.
+model EventGameResult {
+  id          String   @id @default(uuid())
+  eventId     String
+  // Groups the rows of one finished game.
+  gameId      String
+  gameType    GameType
+  roomCode    String
+  playedAt    DateTime @default(now())
+  userId      String
+  displayName String
+  // The game's own score, on its own scale.
+  score       Int
+  // Place in that game, ties sharing it (1, 1, 3).
+  rank        Int
+  // Leaderboard points the place earned: 3 / 2 / 1 for the top three.
+  points      Int
+  isWinner    Boolean
+  playerCount Int
+
+  @@index([eventId, playedAt])
+  @@index([gameId])
+}
+
 // A user's manually-chosen shortcuts for the signed-in landing page's
 // "Pinned Games" row. One row per (user, gameType) they've pinned -- max 3
 // possible (one per GameType) since pinning is a toggle, not a list.
