@@ -276,7 +276,7 @@
       endNote = { text: '', tone: 'info' };
       mount.innerHTML = `
         <div style="text-align:center; padding-block:60px;">
-          <p class="hc-stat">${lang === 'ar' ? `أنهيت هذه اللعبة (الرمز: ${code}).` : `You ended this game (code: ${code}).`}</p>
+          <p class="hc-stat">${lang === 'ar' ? `أنهيت هذه اللعبة (الرمز: ${code.length === 5 ? code.slice(0, 4) : code}).` : `You ended this game (code: ${code.length === 5 ? code.slice(0, 4) : code}).`}</p>
         </div>
       `;
       return;

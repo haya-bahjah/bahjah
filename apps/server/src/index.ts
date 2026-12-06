@@ -35,6 +35,7 @@ import { startRenewalScheduler } from './modules/payments/renewalScheduler';
 import { roomsRouter } from './modules/rooms/routes';
 import { getRoomGameType } from './modules/rooms/service';
 import { eventsRouter } from './modules/events/routes';
+import { getEventByRoomCode } from './modules/events/registry';
 import { startRoomSweeper } from './modules/rooms/roomSweeper';
 import { registerRoomSocketHandlers } from './modules/rooms/socket';
 
@@ -196,6 +197,13 @@ app.get('/mazad', (_req, res) => res.redirect(302, '/auction.html'));
 // is prefilled; a code that matches nothing lands on the home page.
 app.get('/j/:code', async (req, res) => {
   const code = String(req.params.code).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  // An event's shared code (GameEvent.roomCode), as its big screens print
+  // it: bahjah.com/play looks it up and, when several of the event's games
+  // are open, asks which one.
+  if (getEventByRoomCode(code)) {
+    res.redirect(302, `/play?code=${encodeURIComponent(code)}`);
+    return;
+  }
   try {
     const gameType = await getRoomGameType(code);
     res.redirect(302, `/${gameType}-lobby.html?code=${encodeURIComponent(code)}`);

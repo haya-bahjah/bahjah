@@ -620,7 +620,8 @@ document.getElementById('room-qr').addEventListener('click', () => {
     '<div class="qr-overlay-hint"></div>';
   overlay.querySelector('img').src = qr.src;
   overlay.querySelector('img').alt = lang === 'ar' ? 'امسح للانضمام' : 'Scan to join';
-  overlay.querySelector('.qr-overlay-code').textContent = code;
+  // A private event's fixed code shows as its four-letter shared one.
+  overlay.querySelector('.qr-overlay-code').textContent = code.length === 5 ? code.slice(0, 4) : code;
   overlay.querySelector('.qr-overlay-hint').textContent = lang === 'ar'
     ? 'امسح الرمز أو انضم عبر bahjah.com — اضغط للإغلاق'
     : 'Scan, or join at bahjah.com with the code — tap to close';

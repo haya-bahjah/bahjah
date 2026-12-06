@@ -24,10 +24,13 @@ import {
   restartRoom,
   RoomError,
   setReady,
+  setRoomCodeRetiredHandler,
   setRoomDisplayMode,
   startRoom,
 } from './service';
 import { createHostWatch, hostMissingFrom } from './hostWatch';
+import { roomKeys } from './roomSweeper';
+import { redis } from '../../db/redis';
 import { clearRateLimit, isRateLimited } from './wsRateLimit';
 
 interface SocketData {
@@ -203,6 +206,22 @@ export function registerRoomSocketHandlers(io: Server): void {
         // the button themselves. Either way there is nothing left to end.
       }
     },
+  });
+
+  // A fixed event code (EventGame.roomCode) has just moved to a new room:
+  // nothing of the old room may carry over. Its timers stop, its live state
+  // goes, and every screen still on it is told the room ended and dropped
+  // from the code's channel, so it hears nothing of the new room.
+  setRoomCodeRetiredHandler(async (code, gameType) => {
+    clearSchedule(code);
+    hostWatch.cancel(code);
+    cancelPendingDisconnectBroadcast(code);
+    await getGameEngine(gameType).cleanup?.(code);
+    const cleanup = redis.pipeline();
+    for (const key of roomKeys(code)) cleanup.del(key);
+    await cleanup.exec();
+    io.to(code).emit('room:error', { code: 'ROOM_ENDED', message: 'This room has ended.' });
+    io.in(code).disconnectSockets(true);
   });
 
   initScheduler({

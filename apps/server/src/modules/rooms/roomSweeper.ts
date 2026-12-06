@@ -53,7 +53,7 @@ const emptySinceKey = (code: string) => `bahjah:room-empty:${code}`;
 // comment above says this list exists to prevent. A key that is not there
 // simply waits out its own TTL, so this is a leak rather than a fault, but
 // it is the kind that only grows.
-const roomKeys = (code: string) => [
+export const roomKeys = (code: string) => [
   `bahjah:presence:${code}`,
   `bahjah:game-state:${code}`,
   `bahjah:trivia-config:${code}`,

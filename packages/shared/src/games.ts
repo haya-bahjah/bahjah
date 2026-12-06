@@ -144,6 +144,8 @@ export interface RoomSummary {
     title: { en: string; ar: string };
     lang: 'en' | 'ar' | 'both';
     maxPlayers: number;
+    // The event's one branded code, shown in place of the room's own.
+    roomCode?: string;
   } | null;
   members: RoomMemberSummary[];
 }
