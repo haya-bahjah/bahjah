@@ -42,6 +42,12 @@ export interface EventGame {
   // replaces it (rooms/service.ts, claimEventRoomCode). Five characters, so
   // the four-letter random codes can never take it.
   roomCode?: string;
+  // Auction only: the lots' language a room of this game starts with (the
+  // host can still change it in the lobby). In an event whose players pick
+  // their own language (lang 'both'), every screen starts the game in it and
+  // anyone may switch theirs during play, the lots included
+  // (games/auction/config.ts, auctionRoomDefaults).
+  auctionLanguage?: 'en' | 'ar';
 }
 
 export interface GameEvent {
@@ -90,7 +96,7 @@ const EVENTS: GameEvent[] = [
         triviaBank: { title: ALMUHAIDIB_CATEGORY, questions: ALMUHAIDIB_TRIVIA },
         roomCode: 'MHDBT',
       },
-      { gameType: 'auction', minPlayers: 3, maxPlayers: 25, roomCode: 'MHDBA' },
+      { gameType: 'auction', minPlayers: 3, maxPlayers: 25, roomCode: 'MHDBA', auctionLanguage: 'ar' },
       { gameType: 'knows-you-best', minPlayers: 3, maxPlayers: 25, roomCode: 'MHDBK' },
     ],
     title: { en: 'Al Muhaidib Group', ar: 'مجموعة المهيدب' },

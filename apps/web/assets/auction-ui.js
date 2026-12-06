@@ -48,7 +48,10 @@ window.AucUI = (function () {
 
   // A game is played in one language (the server's `language`): the lots are
   // shown in it on every screen. Games started before it existed were English.
-  const gameLang = (d) => (d && d.language === 'ar' ? 'ar' : 'en');
+  // A private event whose players pick their own language
+  // (perScreenLanguage) only starts every screen in the game's language:
+  // anyone may switch theirs during play, and then the lots follow it too.
+  const gameLang = (d) => (d && d.perScreenLanguage ? lang() : d && d.language === 'ar' ? 'ar' : 'en');
   const category = (c, l) => {
     if (!c) return '';
     return (l || lang()) === 'ar' && c.nameAr ? c.nameAr : c.name;

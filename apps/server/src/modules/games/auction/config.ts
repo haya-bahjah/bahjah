@@ -1,4 +1,6 @@
 import { redis } from '../../../db/redis';
+import { prisma } from '../../../db/prisma';
+import { getEventById, getEventGame } from '../../events/registry';
 import { getAuctionCategoriesSync, type AuctionCategory } from './categoryBank';
 
 export interface AuctionRoomConfig {
@@ -26,6 +28,20 @@ export const DEFAULT_ANSWER_SECONDS = 60;
 
 export function defaultAuctionConfig(): AuctionRoomConfig {
   return { rounds: DEFAULT_ROUNDS, answerSeconds: DEFAULT_ANSWER_SECONDS, categoryIds: [], language: 'en' };
+}
+
+// A room's starting config, and whether each screen may show the game in its
+// own language. Ordinary rooms: the defaults above, one language for every
+// screen. A private event's room starts in the language the event sets for
+// Auction (EventGame.auctionLanguage); in an event whose players pick their
+// own language, each screen shows the lots in its own.
+export async function auctionRoomDefaults(code: string): Promise<{ config: AuctionRoomConfig; perScreenLanguage: boolean }> {
+  const config = defaultAuctionConfig();
+  const room = await prisma.room.findUnique({ where: { code }, select: { eventId: true } });
+  const event = getEventById(room?.eventId);
+  if (!event) return { config, perScreenLanguage: false };
+  const language = getEventGame(event.id, 'auction')?.auctionLanguage;
+  return { config: language ? { ...config, language } : config, perScreenLanguage: event.lang === 'both' };
 }
 
 const CONFIG_TTL_SECONDS = 60 * 60 * 6;
