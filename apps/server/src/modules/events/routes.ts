@@ -24,6 +24,8 @@ eventsRouter.get('/:linkKey', (req, res) => {
     event: {
       title: event.title,
       logo: event.logo ?? null,
+      // The one code every room of the event shows, for the page's join steps.
+      roomCode: event.roomCode ?? null,
       lang: event.lang,
       gameType: first.gameType,
       maxPlayers: first.maxPlayers,
