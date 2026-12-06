@@ -7,262 +7,828 @@
 <!-- A private event's leaderboard across its games: bahjah.com/<key>/leaderboard
      (see index.ts). Players are ranked by placement points -- 3 / 2 / 1 for
      the top three of every finished game (events/leaderboard.ts) -- with each
-     game's own top three beside the combined ranking. It refreshes itself,
-     so it can sit on a screen all evening. Drawn in the event page's design. -->
+     game's own top three beside the combined ranking.
+
+     Built for a TV left up all evening: one fixed 1920x1080 stage, scaled to
+     fit the window, never scrolling. Phones and portrait screens get the same
+     design stacked into one scrolling column (html.flow). It polls every 8 s;
+     the entrance animations play once, and a refresh only animates what
+     changed (rows slide to their new place, points count up, changed rows
+     flash). -->
 <script src="/assets/prefs-boot.js"></script>
-<title>Bahjah</title>
+<script>
+  // Decided before first paint so the layout never jumps from TV to phone.
+  if (matchMedia('(max-width: 1000px), (orientation: portrait)').matches) document.documentElement.classList.add('flow');
+</script>
 <link rel="icon" type="image/png" href="/assets/favicon/favicon-32.png">
 <link rel="apple-touch-icon" href="/assets/favicon/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="/assets/design-system/tokens.css">
-<link rel="stylesheet" href="/assets/design-system/base.css">
-<link rel="stylesheet" href="/assets/design-system/arcade.css">
-<link rel="stylesheet" href="/assets/site-chrome.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tektur:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&family=Silkscreen:wght@400;700&family=Readex+Pro:wght@400;500;600;700;800&display=swap">
+<title>Bahjah — Leaderboard</title>
 <style>
-  *{ box-sizing:border-box; }
-  body{ margin:0; font-family:var(--font-body); line-height:1.5; overflow-x:hidden; }
-  h1,h2,h3{ font-family:var(--font-display); margin:0; line-height:1.12; font-weight:700; }
-  p{ margin:0; } a{ color:inherit; }
-  .wrap{ max-width:1180px; margin:0 auto; padding-inline:24px; position:relative; z-index:1; }
+/* ---------- Theme tokens: night is the site's "dark" (default), day its "light" ---------- */
+:root{
+  --lb-page:#0B0B14;
+  --lb-raised:#15151F;
+  --lb-text:#F2F2F7;
+  --lb-sec:rgba(242,242,247,.62);
+  --lb-line:rgba(242,242,247,.08);
+  --lb-strong:rgba(242,242,247,.18);
+  --lb-gold:#E3CB5B;   /* 1st  */
+  --lb-cyan:#6CC3D1;   /* 2nd  */
+  --lb-lilac:#A994E6;  /* 3rd  */
+  --lb-pink:#EC7AB4;   /* live */
+  /* Avatar tiles: the design system's full-strength palette, dark initial on top. */
+  --av-0:#7C3AED; --av-1:#FF2DA6; --av-2:#22D3EE; --av-3:#39FF88; --av-4:#FFE600; --av-5:#2563EB;
+  --av-ink:#0B0B14;
 
-  .hero{ padding-block:28px 48px; }
-  .hero-text{ text-align:center; }
-  .ev-logo{ display:block; margin:0 auto; width:min(380px, 80vw); height:auto; }
-  .ev-logo--light{ display:none; }
-  html[data-theme="light"] .ev-logo--dark{ display:none; }
-  html[data-theme="light"] .ev-logo--light{ display:block; }
-  .lb-title{ font-size:clamp(28px,4vw,40px); margin-top:14px; }
-  .lb-meta{ margin-top:8px; font-size:14px; color:var(--text-muted); }
+  --font-display:"Tektur",system-ui,sans-serif;
+  --font-body:"Space Grotesk","Readex Pro",system-ui,sans-serif;
+  --font-pixel:"Silkscreen","Readex Pro",monospace;
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  color-scheme:dark;
+}
+[data-theme="light"]{
+  --lb-page:#F4F4F8;
+  --lb-raised:#FFFFFF;
+  --lb-text:#15151F;
+  --lb-sec:rgba(21,21,31,.64);
+  --lb-line:rgba(21,21,31,.09);
+  --lb-strong:rgba(21,21,31,.18);
+  --lb-gold:#8A6D00;
+  --lb-cyan:#0E7F96;
+  --lb-lilac:#6D28D9;
+  --lb-pink:#D6187F;
+  color-scheme:light;
+}
+/* Arabic: Tektur and Silkscreen carry no Arabic glyphs, so every role uses Readex Pro.
+   Never letter-space Arabic: it breaks the joins. */
+html[dir="rtl"]{
+  --font-display:"Readex Pro",sans-serif;
+  --font-body:"Readex Pro",sans-serif;
+  --font-pixel:"Readex Pro",sans-serif;
+}
 
-  .lb-layout{ display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:36px; margin-top:28px; align-items:start; }
-  @media (max-width:900px){ .lb-layout{ grid-template-columns:1fr; } }
-  .col-title{ font-size:20px; margin-bottom:12px; }
+/* ---------- Motion ---------- */
+@keyframes lbRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes lbGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes lbFade{from{opacity:0}to{opacity:1}}
+@keyframes lbPulse{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes lbBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes lbFlash{from{opacity:.24}to{opacity:0}}
+.lb-rise{animation:lbRise .6s var(--ease-out) both}
+.lb-grow{transform-origin:50% 100%;animation:lbGrow .8s var(--ease-out) both}
+.lb-fade{animation:lbFade .5s ease-out both}
+.lb-pulse{animation:lbPulse 1.6s ease-in-out infinite}
+.lb-bar{transform-origin:0 50%;animation:lbBar var(--rotate-ms,7000ms) linear both}
+[dir="rtl"] .lb-bar{transform-origin:100% 50%}
+/* A short highlight on whatever a refresh changed. */
+.flashable{position:relative}
+.flashable::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--accent,var(--lb-gold));opacity:0;pointer-events:none}
+.flashable.lb-flash::after{animation:lbFlash 1.8s ease-out both}
+@media (prefers-reduced-motion:reduce){
+  .lb-rise,.lb-grow,.lb-fade,.lb-pulse,.lb-bar,.flashable.lb-flash::after{animation:none}
+}
 
-  .panel{ background:var(--surface-card); border:1px solid var(--border-subtle); border-radius:var(--radius-md); overflow:hidden; }
-  .row{ display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:12px; align-items:center; padding:10px 18px; border-top:1px solid var(--border-subtle); }
-  .row:first-child{ border-top:none; }
-  .rank{ font-family:var(--font-display); font-weight:800; font-size:18px; color:var(--text-muted); text-align:center; }
-  .row.top1 .rank{ color:#f5c518; } .row.top2 .rank{ color:#c9d1d9; } .row.top3 .rank{ color:#d08a4f; }
-  .who{ min-width:0; }
-  .name{ font-weight:800; font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .sub{ font-size:12px; color:var(--text-muted); }
-  .pts{ font-family:var(--font-display); font-weight:800; font-size:22px; white-space:nowrap; }
-  .pts small{ font-size:12px; font-weight:700; color:var(--text-muted); margin-inline-start:4px; }
+/* ---------- Page ---------- */
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;background:var(--lb-page)}
+html:not(.flow),html:not(.flow) body{height:100%;overflow:hidden}
+body{-webkit-font-smoothing:antialiased}
+.stage{
+  position:absolute;top:0;left:0;width:1920px;height:1080px;transform-origin:0 0;
+  padding:56px 96px 48px;display:flex;flex-direction:column;gap:40px;
+  background:var(--lb-page);color:var(--lb-text);font-family:var(--font-body);
+  visibility:hidden;
+}
+.stage.ready{visibility:visible}
 
-  .games{ display:flex; flex-direction:column; gap:12px; }
-  .game{ display:flex; }
-  .game-art{ flex:none; width:112px; display:flex; align-items:center; justify-content:center; }
-  .game-art img{ width:100%; height:100%; max-height:150px; object-fit:contain; padding:8px; }
-  .game-body{ flex:1; min-width:0; padding:10px 0 6px; }
-  .game-head{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:0 18px 6px; }
-  .game-name{ font-family:var(--font-display); font-weight:800; font-size:17px; }
-  .game .row{ grid-template-columns:30px minmax(0,1fr) auto; padding:6px 18px; border-top:none; }
-  .game .name{ font-size:15px; } .game .pts{ font-size:17px; } .game .rank{ font-size:15px; }
-  .empty{ padding:18px; color:var(--text-muted); font-size:14px; }
-  .ev-note{ margin:24px auto 0; text-align:center; font-weight:700; color:var(--text-secondary); }
-  .ev-note[data-tone="error"]{ color:var(--hot-pink, #ff3ea5); }
-  #lb-ready{ display:none; }
-  .site-header .switch[hidden]{ display:none; }
+.top{display:flex;align-items:center;justify-content:space-between;gap:24px}
+.brand{display:flex;align-items:center;gap:20px;min-width:0}
+.brand a{display:block;color:inherit}
+.brand svg{display:block;width:84px;height:44px;color:var(--lb-text)}
+.brand .rule{width:1px;height:32px;background:var(--lb-strong)}
+.event-logo{display:flex;align-items:center;height:44px;min-width:0}
+.event-logo img{display:block;height:44px;width:auto;max-width:260px;object-fit:contain}
+.event-logo .ev-logo--light{display:none}
+[data-theme="light"] .event-logo .ev-logo--dark{display:none}
+[data-theme="light"] .event-logo .ev-logo--light{display:block}
+.event-logo span{font-family:var(--font-display);font-weight:700;font-size:22px;white-space:nowrap}
+.status{display:flex;align-items:center;gap:14px;font-size:18px;color:var(--lb-sec)}
+.live-dot{width:10px;height:10px;border-radius:50%;background:var(--lb-pink)}
+.badge{font-family:var(--font-pixel);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--lb-pink);border:1px solid var(--lb-pink);border-radius:4px;padding:3px 8px;white-space:nowrap}
+html[dir="rtl"] .badge{letter-spacing:0;font-size:13px}
+/* Small theme and language toggles beside LIVE. */
+.toggles{display:flex;align-items:center;gap:8px;margin-inline-start:10px}
+.tog{display:flex;align-items:center;height:32px;border:1px solid var(--lb-strong);border-radius:999px;background:none;color:var(--lb-sec);font:500 14px var(--font-body);padding:0;cursor:pointer}
+.tog[hidden]{display:none}
+.tog button,.tog.theme{background:none;border:0;color:inherit;font:inherit;height:30px;min-width:32px;padding:0 10px;cursor:pointer;border-radius:999px}
+.tog.theme{width:32px;padding:0;justify-content:center;font-size:15px;border:1px solid var(--lb-strong)}
+.tog button.active{color:var(--lb-text);font-weight:700}
+.tog button:focus-visible,.tog.theme:focus-visible{outline:2px solid var(--lb-cyan);outline-offset:2px}
+
+.body{flex:1;min-height:0;display:flex;gap:96px}
+.left{flex:1.35;min-width:0;display:flex;flex-direction:column;gap:12px}
+.right{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}
+.kicker{margin:0;font-size:20px;color:var(--lb-sec);min-height:1.2em}
+h1{margin:0;font-family:var(--font-display);font-weight:800;font-size:88px;line-height:1.05;letter-spacing:.01em}
+html[dir="rtl"] h1{letter-spacing:0}
+h2{margin:0;font-family:var(--font-display);font-weight:700;font-size:32px}
+
+/* Podium */
+.podium{flex:1;min-height:0;margin-top:24px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:end}
+.step{display:flex;flex-direction:column;align-items:center;gap:14px;min-width:0}
+.step .who{display:flex;flex-direction:column;align-items:center;gap:14px;min-width:0;max-width:100%}
+.step .name{margin:0;font-family:var(--font-display);font-weight:700;font-size:26px;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.step.pos1 .name{font-size:34px}
+.step .avatar{width:var(--av);height:var(--av);font-size:calc(var(--av) * .34)}
+.block{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;height:var(--h);padding-top:32px;background:var(--lb-raised);border-top:4px solid var(--accent);border-radius:12px 12px 0 0}
+.block .pts{font-family:var(--font-display);font-weight:800;line-height:1;font-size:var(--fs);font-variant-numeric:tabular-nums}
+.block .label{font-size:18px;color:var(--lb-sec);text-align:center}
+[data-place="1"]{--accent:var(--lb-gold)} [data-place="2"]{--accent:var(--lb-cyan)} [data-place="3"]{--accent:var(--lb-lilac)}
+.crown{width:44px;height:30px;color:var(--lb-gold)}
+/* A podium place nobody holds yet. */
+.step.open .avatar{background:transparent !important;border:2px dashed var(--lb-strong)}
+.step.open .name{color:var(--lb-sec);font-weight:500}
+.step.open .block{border-top-style:dashed;opacity:.7}
+.step.open .pts{color:var(--lb-sec)}
+.empty-note{align-self:center;margin:auto 0;font-size:28px;color:var(--lb-sec);max-width:820px;line-height:1.5}
+
+/* Avatar (design system Avatar) */
+.avatar{display:flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:8px;color:var(--av-ink);font-family:var(--font-pixel)}
+
+/* The chase (design system ScoreRow, without the leader state) */
+.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.gap-note{font-size:17px;color:var(--lb-gold)}
+.rows{position:relative;display:flex;flex-direction:column;gap:10px}
+.row{--accent:var(--lb-gold);display:flex;align-items:center;gap:14px;padding:10px 16px;border-radius:8px;background:var(--lb-raised);border:1px solid var(--lb-line)}
+.row .rank{font-family:var(--font-pixel);font-size:13px;color:var(--lb-sec);width:28px;flex-shrink:0}
+.row .avatar{width:32px;height:32px;font-size:11px}
+.row .name{flex:1;min-width:0;font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .score{font-family:var(--font-display);font-weight:800;font-size:20px;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Game champions: one card at a time on the TV */
+.games{flex:1;min-height:0;margin-top:22px;display:flex;flex-direction:column;gap:14px}
+.games-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dots{display:flex;gap:6px}
+.dots button{width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;background:none;border:0;cursor:pointer}
+.dots span{display:block;width:8px;height:8px;border-radius:4px;background:var(--lb-strong);transition:width .3s var(--ease-out),background .3s}
+.dots [aria-pressed="true"] span{width:28px;background:var(--lb-text)}
+.dots button:focus-visible{outline:2px solid var(--lb-cyan);outline-offset:2px;border-radius:8px}
+.game-slot{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}
+.card{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--lb-raised);border-radius:14px;overflow:hidden}
+.card-main{flex:1;display:flex;min-height:0}
+.card-stripe{flex:0 0 10px;background:var(--game)}
+.card-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding:20px 28px}
+.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}
+.card-name{font-family:var(--font-display);font-weight:700;font-size:26px}
+.card-played{font-size:16px;color:var(--lb-sec)}
+.trow{display:flex;align-items:center;gap:16px;padding:9px 12px;margin:0 -12px;border-radius:8px}
+.trow .r{font-family:var(--font-display);font-weight:700;font-size:18px;width:28px;flex-shrink:0}
+.trow .n{flex:1;min-width:0;font-weight:500;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trow .p{font-family:var(--font-display);font-weight:700;font-size:22px;white-space:nowrap}
+.trow .u{font-size:14px;font-weight:500;color:var(--lb-sec);margin-inline-start:6px}
+.trow.open .n{color:var(--lb-sec)}
+/* Names carry their own direction (dir="auto") so a long one is cut at its
+   end, but line up with the page's side whatever their script. */
+html[dir="ltr"] .row .name,html[dir="ltr"] .trow .n{text-align:left}
+html[dir="rtl"] .row .name,html[dir="rtl"] .trow .n{text-align:right}
+.c1{color:var(--lb-gold)} .c2{color:var(--lb-cyan)} .c3{color:var(--lb-lilac)}
+.progress{height:3px;background:var(--lb-line)}
+.progress div{height:3px;background:var(--game)}
+
+.foot{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:20px;border-top:1px solid var(--lb-line);font-size:17px;color:var(--lb-sec)}
+.foot .url{font-size:16px}
+
+/* ---------- Phones and portrait screens: the same design in one scrolling column ---------- */
+html.flow .stage{position:static;width:auto;height:auto;min-height:100vh;transform:none !important;padding:20px 18px 28px;gap:26px}
+html.flow .top{flex-wrap:wrap;gap:12px}
+html.flow .brand{gap:12px}
+html.flow .brand svg{width:60px;height:32px}
+html.flow .brand .rule{height:24px}
+html.flow .event-logo,html.flow .event-logo img{height:32px}
+html.flow .event-logo img{max-width:180px}
+html.flow .status{font-size:13px;gap:8px;flex-wrap:wrap}
+html.flow .toggles{margin-inline-start:4px}
+html.flow .body{flex-direction:column;gap:34px}
+html.flow .kicker{font-size:15px}
+html.flow h1{font-size:46px}
+html.flow h2{font-size:22px}
+html.flow .podium{margin-top:18px;gap:10px}
+html.flow .step,html.flow .step .who{gap:8px}
+html.flow .step .name{font-size:15px}
+html.flow .step.pos1 .name{font-size:18px}
+html.flow .step .avatar{width:calc(var(--av) * .5);height:calc(var(--av) * .5);font-size:calc(var(--av) * .18)}
+html.flow .block{height:calc(var(--h) * .44);padding-top:14px;gap:4px;border-radius:10px 10px 0 0}
+html.flow .block .pts{font-size:calc(var(--fs) * .42)}
+html.flow .block .label{font-size:12px}
+html.flow .crown{width:30px;height:20px}
+html.flow .empty-note{font-size:18px;margin:12px 0}
+html.flow .section-head{flex-wrap:wrap}
+html.flow .gap-note{font-size:14px}
+html.flow .rows{gap:8px}
+html.flow .row{padding:8px 12px;gap:12px}
+html.flow .games{margin-top:0}
+html.flow .dots,html.flow .progress{display:none}
+html.flow .card{flex:none}
+html.flow .card-body{padding:14px 18px}
+html.flow .card-name{font-size:20px}
+html.flow .card-played{font-size:13px}
+html.flow .trow{padding:7px 10px;margin:0 -10px}
+html.flow .trow .n{font-size:16px}
+html.flow .trow .p{font-size:18px}
+html.flow .foot{flex-direction:column;align-items:flex-start;gap:6px;font-size:13px}
+html.flow .foot .url{font-size:13px}
 </style>
 </head>
-<body class="bh-ds">
+<body>
+<div class="stage" id="stage">
+  <header class="top" id="top">
+    <div class="brand">
+      <a href="/" aria-label="Bahjah"><svg role="img" aria-label="Bahjah" viewBox="17 367 1467 766"><g transform="matrix(1, 0, 0, 1, 17, 367)" fill="currentColor"><g transform="translate(0.384886, 574.323388)"><path d="M 90.375 -304.046875 C 74.019531 -304.046875 59.957031 -309.929688 48.1875 -321.703125 C 36.414062 -333.484375 30.53125 -347.550781 30.53125 -363.90625 C 30.53125 -380.269531 36.414062 -394.335938 48.1875 -406.109375 C 59.957031 -417.878906 74.019531 -423.765625 90.375 -423.765625 C 105.539062 -423.765625 118.707031 -418.773438 129.875 -408.796875 C 119.101562 -396.023438 113.71875 -381.0625 113.71875 -363.90625 C 113.71875 -346.75 119.101562 -331.585938 129.875 -318.421875 C 118.3125 -308.835938 105.144531 -304.046875 90.375 -304.046875 Z M 185.546875 -304.046875 C 169.179688 -304.046875 155.113281 -309.929688 143.34375 -321.703125 C 131.570312 -333.484375 125.6875 -347.550781 125.6875 -363.90625 C 125.6875 -380.269531 131.570312 -394.335938 143.34375 -406.109375 C 155.113281 -417.878906 169.179688 -423.765625 185.546875 -423.765625 C 201.898438 -423.765625 215.960938 -417.878906 227.734375 -406.109375 C 239.503906 -394.335938 245.390625 -380.269531 245.390625 -363.90625 C 245.390625 -347.550781 239.503906 -333.484375 227.734375 -321.703125 C 215.960938 -309.929688 201.898438 -304.046875 185.546875 -304.046875 Z M 375.875 -256.765625 L 307.046875 -187.9375 L 375.875 -119.109375 L 375.875 0 L 326.796875 0 L 223.25 -104.140625 L 83.796875 35.3125 L 0 -48.484375 L 292.078125 -340.5625 Z M 375.875 -256.765625 "></path></g><g transform="translate(376.264889, 574.323388)"><path d="M 365.703125 79 L 286.09375 0 L -41.890625 0 L -41.890625 -119.109375 L 167.59375 -119.109375 L 29.921875 -256.765625 L 113.71875 -340.5625 L 335.171875 -119.109375 L 419.578125 -119.109375 L 419.578125 -34.109375 L 449.5 -4.78125 Z M 168.1875 155.015625 C 151.820312 155.015625 137.753906 149.128906 125.984375 137.359375 C 114.210938 125.585938 108.328125 111.523438 108.328125 95.171875 C 108.328125 78.804688 114.210938 64.738281 125.984375 52.96875 C 137.753906 41.195312 151.820312 35.3125 168.1875 35.3125 C 184.550781 35.3125 198.617188 41.195312 210.390625 52.96875 C 222.160156 64.738281 228.046875 78.804688 228.046875 95.171875 C 228.046875 111.523438 222.160156 125.585938 210.390625 137.359375 C 198.617188 149.128906 184.550781 155.015625 168.1875 155.015625 Z M 168.1875 155.015625 "></path></g><g transform="translate(795.838017, 574.323388)"><path d="M 159.8125 -420.171875 L 460.875 -119.109375 L 460.875 0 L 411.796875 0 L 322.015625 -89.78125 C 314.035156 -71.425781 302.460938 -55.265625 287.296875 -41.296875 L 363.90625 35.3125 L 280.109375 119.703125 L 161 0 L -41.890625 0 L -41.890625 -119.109375 L 41.296875 -119.109375 C 40.503906 -124.296875 39.804688 -129.679688 39.203125 -135.265625 C 38.609375 -140.847656 38.3125 -146.632812 38.3125 -152.625 C 38.3125 -187.738281 46.488281 -216.566406 62.84375 -239.109375 C 79.207031 -261.660156 99.359375 -278.117188 123.296875 -288.484375 L 76.015625 -335.78125 Z M 152.03125 -152.625 C 152.03125 -141.445312 155.519531 -133.066406 162.5 -127.484375 C 169.476562 -121.898438 177.359375 -119.109375 186.140625 -119.109375 C 194.523438 -119.109375 202.304688 -121.898438 209.484375 -127.484375 C 216.671875 -133.066406 220.265625 -141.445312 220.265625 -152.625 C 220.265625 -164.195312 216.769531 -172.773438 209.78125 -178.359375 C 202.800781 -183.941406 195.117188 -186.734375 186.734375 -186.734375 C 178.359375 -187.140625 170.476562 -184.445312 163.09375 -178.65625 C 155.71875 -172.875 152.03125 -164.195312 152.03125 -152.625 Z M 152.03125 -152.625 "></path></g><g transform="translate(1256.710152, 574.323388)"><path d="M -41.890625 0 L -41.890625 -119.109375 L 60.453125 -119.109375 L 60.453125 -237.609375 L 179.5625 -237.609375 L 179.5625 0 Z M 89.78125 155.015625 C 73.414062 155.015625 59.347656 149.128906 47.578125 137.359375 C 35.804688 125.585938 29.921875 111.523438 29.921875 95.171875 C 29.921875 78.804688 35.804688 64.738281 47.578125 52.96875 C 59.347656 41.195312 73.414062 35.3125 89.78125 35.3125 C 106.132812 35.3125 120.195312 41.195312 131.96875 52.96875 C 143.738281 64.738281 149.625 78.804688 149.625 95.171875 C 149.625 111.523438 143.738281 125.585938 131.96875 137.359375 C 120.195312 149.128906 106.132812 155.015625 89.78125 155.015625 Z M 89.78125 155.015625 "></path></g></g></svg></a>
+      <span class="rule" aria-hidden="true"></span>
+      <a class="event-logo" id="event-logo" href="#"></a>
+    </div>
+    <div class="status">
+      <span class="live-dot lb-pulse" aria-hidden="true"></span>
+      <span class="badge" id="live"></span>
+      <span id="updated"></span>
+      <span class="toggles">
+        <button type="button" class="tog theme" id="theme-btn"></button>
+        <span class="tog" id="lang-switch" hidden>
+          <button type="button" data-lang="en">EN</button><button type="button" data-lang="ar">ع</button>
+        </span>
+      </span>
+    </div>
+  </header>
 
-<header class="site-header">
-  <div class="wrap nav">
-    <a href="/" class="nav-brand"><img class="brand-logo" src="/assets/logos/bahjah-wordmark.png?v=20260823" alt="Bahjah"></a>
-    <div class="nav-right">
-      <div class="switch" id="ev-switch" hidden>
-        <button type="button" data-lang="en">EN</button>
-        <span class="sep">/</span>
-        <button type="button" data-lang="ar">ع</button>
+  <div class="body">
+    <section class="left">
+      <p class="kicker" id="kicker"></p>
+      <h1 id="title"></h1>
+      <div class="podium" id="podium"></div>
+    </section>
+
+    <section class="right" id="right">
+      <div id="chase-wrap">
+        <div class="section-head" style="margin-bottom:14px">
+          <h2 id="chase-title"></h2>
+          <span class="gap-note" id="gap-note"></span>
+        </div>
+        <div class="rows" id="chase"></div>
       </div>
-    </div>
+
+      <div class="games">
+        <div class="games-head">
+          <h2 id="games-title"></h2>
+          <div class="dots" id="dots"></div>
+        </div>
+        <div class="game-slot" id="game-slot"></div>
+      </div>
+    </section>
   </div>
-</header>
 
-<main>
-  <section class="hero wrap">
-    <div class="hero-text">
-      <a id="ev-home" href="#"><div id="ev-title"></div></a>
-      <h1 class="lb-title" id="lb-title"></h1>
-      <p class="lb-meta" id="lb-meta"></p>
-    </div>
-    <div id="lb-ready" class="lb-layout">
-      <section>
-        <h2 class="col-title" id="lb-combined-title"></h2>
-        <div class="panel" id="lb-combined"></div>
-      </section>
-      <section>
-        <h2 class="col-title" id="lb-games-title"></h2>
-        <div class="games" id="lb-games"></div>
-      </section>
-    </div>
-    <p class="ev-note" id="ev-note">…</p>
-  </section>
-</main>
+  <footer class="foot">
+    <span id="rule"></span>
+    <span class="url" dir="ltr" id="url"></span>
+  </footer>
+</div>
 
-<footer class="site-footer">
-  <div class="wrap foot-row">
-    <p class="copy lang-fade" data-en="© 2026 Bahjah. All rights reserved." data-ar="© ٢٠٢٦ بهجة. جميع الحقوق محفوظة.">© 2026 Bahjah. All rights reserved.</p>
-    <div class="social-icons">
-      <a class="social-icon" aria-label="X" href="https://x.com/playbahjah?s=11&amp;t=Dk0ESIiNrkNccTDbnlo2gg" target="_blank" rel="noopener noreferrer"><svg class="icon-x" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
-      <a class="social-icon" aria-label="TikTok" href="https://www.tiktok.com/@play.bahjah?_r=1&amp;_t=ZS-98BjoxVTPzs" target="_blank" rel="noopener noreferrer"><svg class="icon-tiktok" viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 5.82s.51.5 0 0A4.278 4.278 0 0 1 15.54 3h-3.09v12.4a2.592 2.592 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6c0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64c0 3.33 2.76 5.7 5.69 5.7c3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48z"/></svg></a>
-      <a class="social-icon" aria-label="Instagram" href="https://www.instagram.com/play.bahjah?igsh=MTBkYzN1YWFuZjMwag==" target="_blank" rel="noopener noreferrer"><svg class="icon-instagram" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg></a>
-      <a class="social-icon" aria-label="Snapchat" href="https://snapchat.com/t/HbxqO8hj" target="_blank" rel="noopener noreferrer"><svg class="icon-snapchat" viewBox="0 0 24 24" fill="currentColor"><path d="M12.206.793c.99 0 4.347.276 5.93 3.821.529 1.193.403 3.219.299 4.847l-.003.06c-.012.18-.022.345-.03.51.075.045.203.09.401.09.3-.016.659-.12 1.033-.301.165-.088.344-.104.464-.104.182 0 .359.029.509.09.45.149.734.479.734.838.015.449-.35.839-1.113 1.168-.089.029-.209.075-.344.119-.45.135-1.213.36-1.416.809-.09.224-.061.524.12.868l.015.015c.06.15 1.526 3.475 4.791 4.014.255.044.435.27.42.509 0 .075-.015.135-.03.195-.24.569-1.302.988-3.246 1.271-.059.089-.12.375-.164.57-.029.179-.074.36-.134.553-.076.271-.27.405-.494.405h-.03c-.135 0-.313-.031-.523-.074-.36-.075-.809-.164-1.402-.164-.329 0-.673.03-1.017.089-.672.104-1.239.464-1.898.884-.988.626-2.041 1.276-3.437 1.276-1.398 0-2.451-.65-3.439-1.276-.659-.42-1.226-.78-1.898-.884-.344-.059-.688-.089-1.017-.089-.593 0-1.042.089-1.402.164-.21.043-.388.074-.523.074h-.03c-.224 0-.418-.134-.494-.405-.06-.193-.105-.374-.134-.553-.044-.195-.105-.481-.164-.57-1.944-.283-3.006-.702-3.246-1.271-.015-.06-.03-.12-.03-.195-.015-.239.165-.465.42-.509 3.265-.539 4.731-3.864 4.791-4.014l.015-.015c.181-.344.21-.644.12-.868-.203-.449-.966-.674-1.416-.809-.135-.044-.255-.09-.344-.119-.763-.329-1.128-.719-1.113-1.168 0-.359.284-.689.734-.838.15-.061.327-.09.509-.09.12 0 .299.016.464.104.374.181.733.285 1.033.301.198 0 .326-.045.401-.09-.008-.165-.018-.33-.03-.51l-.003-.06c-.104-1.628-.23-3.654.299-4.847C7.844 1.069 11.201.793 12.206.793z"/></svg></a>
-    </div>
-  </div>
-</footer>
-
-<script src="/assets/session.js"></script>
-<script src="/assets/theme-toggle.js"></script>
 <script>
 (function () {
-  const GAME_COPY = {
-    trivia: { logo: '/assets/logos/trivia-logo.png?v=20260823', bg: '#EFEFE9', en: 'Trivia', ar: 'سؤال و جواب' },
-    auction: { logo: '/assets/logos/auction-logo.jpg?v=20261019c', bg: '#D8612A', en: 'Auction', ar: 'مزاد' },
-    'knows-you-best': { logo: '/assets/logos/knows-you-best-logo.png?v=20260823', bg: '#706CD0', en: 'Knows You Best', ar: 'عارفكم' },
+  const ROTATE_MS = 7000;     // game champions card, TV
+  const REFRESH_MS = 8000;    // data poll
+  const CHASE_ROWS = 6;       // ranks 4-9 on the TV
+  const CHASE_ROWS_FLOW = 9;  // ranks 4-12 on a phone, which scrolls
+  const EASE = 'cubic-bezier(.16,1,.3,1)';
+
+  const GAMES = {
+    trivia:           { en: 'Trivia',         ar: 'سؤال و جواب', color: '#C9C9BD' },
+    auction:          { en: 'Auction',        ar: 'مزاد',         color: '#D8612A' },
+    'knows-you-best': { en: 'Knows You Best', ar: 'عارفكم',       color: '#706CD0' },
   };
   const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
-  // After a figure, Arabic takes the plural only for 3–10; 1, 2 and 11+ take the singular.
-  const arN = (n, one, many) => (n >= 3 && n <= 10 ? many : one);
+  // After a figure, Arabic takes the plural only for 3-10; 1, 2 and 11+ take the singular.
+  const many = (n, one, more) => (n >= 3 && n <= 10 ? more : one);
+  const s_ = (n) => (n === 1 ? '' : 's');
+
   const COPY = {
-    ar: {
-      title: 'لوحة الصدارة',
-      combined: 'الترتيب العام',
-      games: 'الأوائل في كل لعبة',
-      meta: (g, p) => (g ? `${num(g)} ${arN(g, 'لعبة', 'ألعاب')} · ${num(p)} لاعب · تتحدّث بعد كل لعبة` : 'تتحدّث بعد كل لعبة'),
-      pts: (n) => `${num(n)} ${arN(n, 'نقطة', 'نقاط')}`,
-      sub: (s) => `${num(s.wins)} فوز · ${num(s.podiums)} مركز في الثلاثة الأوائل · ${num(s.games)} ${arN(s.games, 'لعبة', 'ألعاب')}`,
-      played: (n) => `${num(n)} ${arN(n, 'جولة', 'جولات')}`,
-      empty: 'لا نتائج بعد — تمتلئ اللوحة مع انتهاء كل لعبة.',
-      gameEmpty: 'لم تنتهِ أي لعبة بعد.',
-      how: 'الأول ٣ نقاط، الثاني نقطتان، الثالث نقطة، في كل لعبة.',
-      dead: 'هذا الرابط غير مفعّل.',
-    },
     en: {
-      title: 'Leaderboard',
-      combined: 'Overall ranking',
-      games: 'Top 3 in each game',
-      meta: (g, p) => (g ? `${g} game${g === 1 ? '' : 's'} · ${p} player${p === 1 ? '' : 's'} · updates after every game` : 'Updates after every game'),
-      pts: (n) => `${n} pt${n === 1 ? '' : 's'}`,
-      sub: (s) => `${s.wins} win${s.wins === 1 ? '' : 's'} · ${s.podiums} top-3 · ${s.games} game${s.games === 1 ? '' : 's'}`,
-      played: (n) => `${n} played`,
-      empty: 'No results yet — the board fills in as each game wraps up.',
-      gameEmpty: 'No game finished yet.',
-      how: '1st place earns 3 points, 2nd 2, 3rd 1, in every game.',
+      live: 'Live', updated: (t) => `Updated ${t}`,
+      kicker: (title, g, p) => (g ? `${title} · ${g} game${s_(g)} · ${p} player${s_(p)}` : title),
+      title: 'Leaderboard.', podium: 'Podium', leader: 'Leader',
+      place: ['1st', '2nd', '3rd'], unit: (n) => (n === 1 ? 'pt' : 'pts'),
+      chase: 'The chase',
+      gap: (n) => (n === 0 ? '4th is level on points with 3rd' : `4th is ${n} pt${s_(n)} off the podium`),
+      games: 'Game champions', rounds: (n) => (n ? `${n} round${s_(n)} played` : 'Not played yet'), open: 'Open seat',
+      rule: 'Every game: 1st gets 3 pts, 2nd gets 2, 3rd gets 1. Updates after every game.',
+      empty: 'No results yet. The board fills in as each game wraps up.',
       dead: 'This link is not active.',
+      chaseUnit: false,
+      theme: (t) => (t === 'dark' ? 'Switch to day mode' : 'Switch to night mode'),
+    },
+    ar: {
+      live: 'مباشر', updated: (t) => `آخر تحديث ${t}`,
+      kicker: (title, g, p) => (g ? `${title} · ${num(g)} ${many(g, 'لعبة', 'ألعاب')} · ${num(p)} لاعب` : title),
+      title: 'لوحة الصدارة', podium: 'المنصّة', leader: 'المتصدّر',
+      place: ['الأول', 'الثاني', 'الثالث'], unit: (n) => many(n, 'نقطة', 'نقاط'),
+      chase: 'سباق المراكز',
+      gap: (n) => (n === 0 ? 'الرابع يعادل الثالث بالنقاط'
+        : `${n === 1 ? 'نقطة واحدة' : n === 2 ? 'نقطتان' : `${num(n)} ${many(n, 'نقطة', 'نقاط')}`} تفصل الرابع عن المنصّة`),
+      games: 'أبطال الألعاب', rounds: (n) => (n ? `${num(n)} ${many(n, 'جولة', 'جولات')}` : 'لم تُلعب بعد'), open: 'مقعد شاغر',
+      rule: 'في كل لعبة: الأول ٣ نقاط، الثاني نقطتان، الثالث نقطة. تتحدّث اللوحة بعد كل لعبة.',
+      empty: 'لا نتائج بعد. تمتلئ اللوحة مع انتهاء كل لعبة.',
+      dead: 'هذا الرابط غير مفعّل.',
+      chaseUnit: true,   // Arabic chase rows read "٧ نقاط"
+      theme: (t) => (t === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي'),
     },
   };
+
   const parts = location.pathname.split('/').filter(Boolean);
   const key = decodeURIComponent(parts[parts.length - 2] || '');
   const all = new URLSearchParams(location.search).get('all') === '1';
-  const note = document.getElementById('ev-note');
-  const langSwitch = document.getElementById('ev-switch');
-  let data = null;
+  const eventPath = key === 'almuhaidib' ? key : `event/${key}`;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const flowMQ = matchMedia('(max-width: 1000px), (orientation: portrait)');
+  const root = document.documentElement;
 
-  const pageLang = () => (document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'ar');
-  const fixedLang = () => (data && data.event.lang !== 'both' ? data.event.lang : null);
-  const lang = () => fixedLang() || pageLang();
-  const num = (n) => (lang() === 'ar' ? String(n).replace(/\d/g, (d) => AR_DIGITS[d]) : String(n));
+  const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 
-  function applyLang(next) {
-    document.documentElement.setAttribute('lang', next);
-    document.documentElement.setAttribute('dir', next === 'ar' ? 'rtl' : 'ltr');
-    try { localStorage.setItem('bahjah_lang', next); } catch (e) { /* private mode */ }
-    document.querySelectorAll('footer [data-en][data-ar]').forEach((n) => { n.textContent = n.dataset[next]; });
-    langSwitch.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('active', b.dataset.lang === next));
-  }
-  langSwitch.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-lang]');
-    if (!b || !data) return;
-    applyLang(b.dataset.lang);
-    render();
-  });
+  let data = null;
+  let lastRanked = null;       // the combined ranking as last drawn, for diffs
+  let gameIndex = 0;
+  let rotateTimer = null;
+  let swapToken = 0;
 
-  function row(s, i, c, withSub) {
-    const r = el('div', `row${i < 3 ? ` top${i + 1}` : ''}`);
-    const who = el('div', 'who');
-    who.appendChild(el('div', 'name', s.name));
-    if (withSub) who.appendChild(el('div', 'sub', c.sub(s)));
-    const pts = el('div', 'pts', num(s.points));
-    pts.appendChild(el('small', '', c.pts(s.points).replace(/^\S+\s/, '')));
-    r.append(el('div', 'rank', num(s.place)), who, pts);
-    return r;
-  }
-  // Places for the board itself: players level on every count share one.
+  const pageLang = () => (root.getAttribute('lang') === 'en' ? 'en' : 'ar');
+  const fixedLang = () => (data && data.event.lang !== 'both' ? data.event.lang : null);
+  const lang = () => fixedLang() || pageLang();
+  const C = () => COPY[lang()];
+  const isFlow = () => root.classList.contains('flow');
+  const motion = () => !reduced.matches;
+  function num(n) { const s = String(n); return lang() === 'ar' ? s.replace(/\d/g, (d) => AR_DIGITS[d]) : s; }
+
+  // Players level on points, wins AND podiums share a place.
   function place(list) {
     list.forEach((s, i) => {
-      const prev = list[i - 1];
-      s.place = prev && prev.points === s.points && prev.wins === s.wins && prev.podiums === s.podiums ? prev.place : i + 1;
+      const p = list[i - 1];
+      s.place = p && p.points === s.points && p.wins === s.wins && p.podiums === s.podiums ? p.place : i + 1;
     });
     return list;
   }
 
-  function render() {
-    const l = lang(); const c = COPY[l]; const lb = data.leaderboard;
-    document.title = `Bahjah — ${c.title} · ${data.event.title[l]}`;
-    const title = document.getElementById('ev-title');
-    title.innerHTML = '';
+  function initial(name) { return (Array.from(String(name).trim())[0] || '?').toUpperCase(); }
+  function colorIndex(name) { const n = String(name).trim(); return ((n.charCodeAt(0) || 0) + n.length) % 6; }
+
+  function fmtTime(iso) {
+    const d = new Date(iso);
+    const h = d.getHours(); const m = String(d.getMinutes()).padStart(2, '0');
+    if (lang() === 'ar') return num(`${h % 12 || 12}:${m}`) + (h < 12 ? ' ص' : ' م');
+    return `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`;
+  }
+
+  // ---------- Animation helpers (all no-ops under reduced motion) ----------
+  function replay(node, cls, delayMs) {
+    node.classList.remove(cls);
+    void node.offsetWidth;            // restart the keyframes
+    node.style.animationDelay = (delayMs || 0) + 'ms';
+    node.classList.add(cls);
+  }
+  function flash(node) {
+    if (!motion()) return;
+    node.classList.add('flashable');
+    node.classList.remove('lb-flash'); void node.offsetWidth; node.classList.add('lb-flash');
+  }
+  function rise(node, delay) {
+    if (!motion()) return;
+    node.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 600, delay: delay || 0, easing: EASE, fill: 'backwards' });
+  }
+  // Counts a number up (or down) in place; fmt draws each step.
+  function countTo(node, from, to, fmt) {
+    cancelAnimationFrame(node._raf);
+    if (!motion() || from == null || from === to) { node.textContent = fmt(to); return; }
+    const t0 = performance.now(); const dur = 900;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur); const e = 1 - Math.pow(1 - k, 3);
+      node.textContent = fmt(Math.round(from + (to - from) * e));
+      if (k < 1) node._raf = requestAnimationFrame(step);
+    };
+    node._raf = requestAnimationFrame(step);
+  }
+
+  // An entrance plays once. Its class comes off when it ends: a CSS animation
+  // restarts whenever its element is moved in the page, and a refresh moves
+  // rows to re-order them -- they must slide, not enter again. Likewise a
+  // flash, so a row moved later does not flash a second time.
+  document.addEventListener('animationend', (e) => {
+    const t = e.target;
+    if (e.animationName === 'lbFlash') t.classList.remove('lb-flash');
+    else if (e.animationName === 'lbRise' || e.animationName === 'lbGrow' || e.animationName === 'lbFade') {
+      t.classList.remove('lb-rise', 'lb-grow', 'lb-fade');
+      t.style.animationDelay = '';
+    }
+  });
+
+  // ---------- Header, titles, footer ----------
+  function renderChrome(c, lb) {
+    const l = lang();
+    document.title = `Bahjah — ${c.title.replace(/\.$/, '')} · ${data.event.title[l]}`;
+    const logo = $('event-logo');
+    logo.href = `/${eventPath}`;
+    logo.innerHTML = '';
     if (data.event.logo) {
-      [['src', 'ev-logo ev-logo--dark'], ['srcLight', 'ev-logo ev-logo--light']].forEach(([k, cls]) => {
-        const img = el('img', cls); img.src = data.event.logo[k]; img.alt = data.event.title[l]; title.appendChild(img);
+      [['src', 'ev-logo--dark'], ['srcLight', 'ev-logo--light']].forEach(([k, cls]) => {
+        const img = el('img', cls); img.src = data.event.logo[k] || data.event.logo.src; img.alt = data.event.title[l]; logo.appendChild(img);
       });
-    } else title.appendChild(el('h2', '', data.event.title[l]));
-    document.getElementById('ev-home').href = `/${key === 'almuhaidib' ? key : `event/${key}`}`;
-    document.getElementById('lb-title').textContent = c.title;
-    document.getElementById('lb-meta').textContent = `${c.meta(lb.gamesPlayed, lb.players)} · ${c.how}`;
-    document.getElementById('lb-combined-title').textContent = c.combined;
-    document.getElementById('lb-games-title').textContent = c.games;
+    } else logo.appendChild(el('span', '', data.event.title[l]));
+    $('live').textContent = c.live;
+    $('updated').textContent = lb.updatedAt ? c.updated(fmtTime(lb.updatedAt)) : '';
+    $('kicker').textContent = c.kicker(data.event.title[l], lb.gamesPlayed, lb.players);
+    $('title').textContent = c.title;
+    $('chase-title').textContent = c.chase;
+    $('games-title').textContent = c.games;
+    $('rule').textContent = c.rule;
+    $('url').textContent = `bahjah.com/${eventPath}/leaderboard`;
+    $('podium').setAttribute('aria-label', c.podium);
+    drawToggles();
+  }
 
-    const combined = document.getElementById('lb-combined');
-    combined.innerHTML = '';
-    if (!lb.combined.length) combined.appendChild(el('div', 'empty', c.empty));
-    place(lb.combined).slice(0, 12).forEach((s, i) => combined.appendChild(row(s, s.place - 1, c, true)));
+  // ---------- Podium: drawn 2-1-3; sizes and delays are the design's ----------
+  const POD = [
+    { pos: 1, cls: 'pos2', h: 250, av: 88, fs: 80, delay: 150, ci: 2 },
+    { pos: 0, cls: 'pos1', h: 340, av: 116, fs: 120, delay: 0, ci: 4 },
+    { pos: 2, cls: 'pos3', h: 190, av: 88, fs: 72, delay: 300, ci: 0 },
+  ];
+  let podEls = [];
 
-    const games = document.getElementById('lb-games');
-    games.innerHTML = '';
-    lb.games.forEach((g) => {
-      const copy = GAME_COPY[g.gameType] || { en: g.gameType, ar: g.gameType };
-      const card = el('div', 'panel game');
-      if (copy.logo) {
-        const art = el('div', 'game-art'); art.style.background = copy.bg;
-        const img = el('img'); img.src = copy.logo; img.alt = ''; art.appendChild(img); card.appendChild(art);
-      }
-      const body = el('div', 'game-body');
-      const head = el('div', 'game-head');
-      head.append(el('span', 'game-name', copy[l]), el('span', 'sub', c.played(g.gamesPlayed)));
-      body.appendChild(head);
-      if (!g.top.length) body.appendChild(el('div', 'empty', c.gameEmpty));
-      place(g.top).forEach((s) => body.appendChild(row(s, s.place - 1, c, false)));
-      card.appendChild(body);
-      games.appendChild(card);
+  function buildPodium(enter) {
+    const podium = $('podium'); podium.innerHTML = ''; podEls = [];
+    POD.forEach((sp) => {
+      const step = el('div', 'step ' + sp.cls);
+      step.style.cssText = `--h:${sp.h}px;--av:${sp.av}px;--fs:${sp.fs}px`;
+      const who = el('div', 'who');
+      if (sp.pos === 0) who.insertAdjacentHTML('beforeend', `<svg class="crown" viewBox="0 0 44 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" role="img" aria-label="${C().leader}"><path d="M4 28 L2 6 L14 16 L22 3 L30 16 L42 6 L40 28 Z"></path></svg>`);
+      const av = el('div', 'avatar'); av.style.background = `var(--av-${sp.ci})`;
+      const name = el('p', 'name'); name.dir = 'auto';
+      who.append(av, name);
+      const block = el('div', 'block flashable');
+      const pts = el('span', 'pts'); const label = el('span', 'label');
+      block.append(pts, label);
+      step.append(who, block);
+      podium.appendChild(step);
+      if (enter) { replay(block, 'lb-grow', sp.delay); replay(who, 'lb-rise', sp.delay + 350); }
+      podEls[sp.pos] = { step, who, av, name, block, pts, label, userId: undefined, points: null };
     });
-    document.getElementById('lb-ready').style.display = 'grid';
   }
 
-  function load() {
-    return fetch(`/api/events/${encodeURIComponent(key)}/leaderboard${all ? '?all=1' : ''}`, { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : Promise.reject(res)))
-      .then((next) => {
-        const first = !data;
-        data = next;
-        if (first) {
-          if (fixedLang()) applyLang(fixedLang()); else langSwitch.hidden = false;
-          note.style.display = 'none';
-        }
-        render();
+  function fillStep(pos, s) {
+    const c = C(); const e = podEls[pos];
+    e.step.classList.toggle('open', !s);
+    e.step.dataset.place = s ? s.place : pos + 1;
+    e.av.textContent = s ? initial(s.name) : '';
+    e.name.textContent = s ? s.name : c.open;
+    e.name.title = s ? s.name : '';
+    e.label.textContent = s ? `${c.unit(s.points)} · ${c.place[s.place - 1] || num(s.place)}` : c.place[pos];
+    e.userId = s ? s.userId : null;
+  }
+  function setStepPoints(pos, s, animate) {
+    const e = podEls[pos]; const to = s ? s.points : null;
+    if (to == null) { cancelAnimationFrame(e.pts._raf); e.pts.textContent = '–'; }
+    else countTo(e.pts, animate ? e.points : null, to, num);
+    e.points = to;
+  }
+
+  // A refresh: only the places that changed move.
+  function updatePodium(ranked) {
+    for (let pos = 0; pos < 3; pos++) {
+      const s = ranked[pos] || null; const e = podEls[pos];
+      const newId = s ? s.userId : null;
+      if (newId !== e.userId) {
+        // Somebody new on this step: the old name drops away, the new one rises.
+        const from = e.points;
+        const swap = () => { fillStep(pos, s); setStepPoints(pos, s, false); if (s && from != null) { e.points = from; setStepPoints(pos, s, true); } rise(e.who); flash(e.block); };
+        if (motion() && e.userId) {
+          e.who.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: 220, easing: 'ease-in', fill: 'forwards' })
+            .finished.then(() => { e.who.getAnimations().forEach((a) => a.cancel()); swap(); });
+        } else swap();
+      } else if (s && s.points !== e.points) {
+        fillStep(pos, s); setStepPoints(pos, s, true); flash(e.block);
+      } else fillStep(pos, s);    // a place label can change on a tie
+    }
+  }
+
+  // ---------- The chase: rows keyed by player, slid into their new places ----------
+  function chaseRow(s) {
+    const r = el('div', 'row flashable');
+    r.dataset.user = s.userId;
+    const rank = el('span', 'rank'); const av = el('div', 'avatar'); const name = el('span', 'name'); name.dir = 'auto';
+    const score = el('span', 'score'); const v = el('span', 'v'); const u = el('span', 'u');
+    score.append(v, u);
+    r.append(rank, av, name, score);
+    r._v = v; r._u = u; r._rank = rank; r._av = av; r._name = name; r._points = null;
+    return r;
+  }
+  function fillChaseRow(r, s, animatePoints) {
+    const c = C();
+    r._rank.textContent = num(String(s.place).padStart(2, '0'));
+    r._av.textContent = initial(s.name); r._av.style.background = `var(--av-${colorIndex(s.name)})`;
+    r._name.textContent = s.name; r._name.title = s.name;
+    countTo(r._v, animatePoints ? r._points : null, s.points, num);
+    r._u.textContent = c.chaseUnit ? ` ${c.unit(s.points)}` : '';
+    r._points = s.points;
+  }
+
+  function renderChase(ranked, how) {
+    const c = C();
+    const list = ranked.slice(3, 3 + (isFlow() ? CHASE_ROWS_FLOW : CHASE_ROWS));
+    $('chase-wrap').hidden = !list.length;
+    $('gap-note').textContent = ranked[3] ? c.gap(ranked[2].points - ranked[3].points) : '';
+    const box = $('chase');
+
+    if (how !== 'diff') {
+      box.innerHTML = '';
+      list.forEach((s, k) => {
+        const r = chaseRow(s); fillChaseRow(r, s, false); box.appendChild(r);
+        if (how === 'enter') replay(r, 'lb-rise', 500 + k * 70);
       });
+      return;
+    }
+
+    // FLIP: note where every row is, rebuild the order, then slide from old to new.
+    const before = new Map();
+    Array.from(box.children).forEach((r) => before.set(r.dataset.user, { r, top: r.offsetTop, place: r._rank.textContent, points: r._points }));
+    const next = list.map((s) => {
+      const old = before.get(s.userId);
+      const r = old ? old.r : chaseRow(s);
+      const changed = old && (old.points !== s.points || old.place !== num(String(s.place).padStart(2, '0')));
+      fillChaseRow(r, s, Boolean(old));
+      return { r, old, changed };
+    });
+    box.replaceChildren(...next.map((x) => x.r));
+    next.forEach(({ r, old, changed }, k) => {
+      if (!old) { rise(r, 150 + k * 40); flash(r); return; }
+      const dy = old.top - r.offsetTop;
+      if (dy && motion()) r.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 700, easing: EASE });
+      if (changed) flash(r);
+    });
   }
 
-  applyLang(pageLang());
-  load()
-    .catch(() => { note.textContent = COPY[lang()].dead; note.setAttribute('data-tone', 'error'); })
-    .finally(() => { document.documentElement.style.visibility = ''; });
+  // ---------- Game champions ----------
+  const gameMeta = (g) => GAMES[g.gameType] || { en: g.gameType, ar: g.gameType, color: '#888' };
+  const topSig = (g) => JSON.stringify([g.gamesPlayed, g.top.map((s) => [s.userId, s.points, s.name])]);
+
+  function buildCard(g, withBar) {
+    const meta = gameMeta(g); const c = C();
+    const card = el('article', 'card');
+    card.style.setProperty('--game', meta.color);
+    card.style.setProperty('--rotate-ms', ROTATE_MS + 'ms');
+    card.dataset.game = g.gameType;
+    const main = el('div', 'card-main'); const body = el('div', 'card-body');
+    const head = el('div', 'card-head');
+    const played = el('span', 'card-played', c.rounds(g.gamesPlayed));
+    head.append(el('span', 'card-name', meta[lang()]), played);
+    body.appendChild(head);
+    const rows = el('div'); body.appendChild(rows);
+    main.append(el('div', 'card-stripe'), body);
+    card.append(main);
+    if (withBar) { const prog = el('div', 'progress'); const bar = el('div'); prog.appendChild(bar); card.append(prog); card._bar = bar; }
+    card._rows = rows; card._played = played;
+    fillCard(card, g, null);
+    return card;
+  }
+  // Draws a card's top three; with prev, flashes whoever is new or moved.
+  function fillCard(card, g, prev) {
+    const c = C();
+    card._played.textContent = c.rounds(g.gamesPlayed);
+    const top = place(g.top.slice());
+    const was = new Map((prev || []).map((s) => [s.userId, s]));
+    card._rows.replaceChildren();
+    top.forEach((s) => {
+      const row = el('div', 'trow flashable'); row.style.setProperty('--accent', `var(--lb-${['gold', 'cyan', 'lilac'][s.place - 1] || 'gold'})`);
+      const n = el('span', 'n', s.name); n.dir = 'auto'; n.title = s.name;
+      const p = el('span', 'p', num(s.points)); p.appendChild(el('span', 'u', c.unit(s.points)));
+      row.append(el('span', 'r c' + s.place, num(s.place)), n, p);
+      card._rows.appendChild(row);
+      const o = was.get(s.userId);
+      if (prev && (!o || o.points !== s.points || o.place !== s.place)) flash(row);
+    });
+    for (let k = top.length; k < 3; k++) {            // fewer than 3 finishers: open seats
+      const row = el('div', 'trow open');
+      row.append(el('span', 'r c' + (k + 1), num(k + 1)), el('span', 'n', c.open));
+      card._rows.appendChild(row);
+    }
+    card._top = top.map((s) => ({ userId: s.userId, points: s.points, place: s.place }));
+    card._sig = topSig(g);
+  }
+
+  function renderGames(how) {
+    const games = data.leaderboard.games;
+    const slot = $('game-slot');
+    if (isFlow()) {
+      // Phones: every game, stacked; no rotation.
+      stopRotation(); $('dots').innerHTML = '';
+      if (how === 'diff' && slot.children.length === games.length) {
+        games.forEach((g, i) => { const card = slot.children[i]; if (card._sig !== topSig(g)) fillCard(card, g, card._top); });
+        return;
+      }
+      slot.replaceChildren(...games.map((g) => buildCard(g, false)));
+      if (how === 'enter') Array.from(slot.children).forEach((card, i) => replay(card, 'lb-rise', 600 + i * 100));
+      return;
+    }
+    if (gameIndex >= games.length) gameIndex = 0;
+    drawDots();
+    const card = slot.firstElementChild;
+    if (how === 'diff' && card && card.dataset.game === (games[gameIndex] || {}).gameType) {
+      // Same card still showing: refresh its rows in place; the bar keeps running.
+      if (card._sig !== topSig(games[gameIndex])) fillCard(card, games[gameIndex], card._top);
+      return;
+    }
+    showGame(gameIndex, how === 'enter' ? 'enter' : 'none');
+  }
+
+  function drawDots() {
+    const games = data.leaderboard.games; const dots = $('dots');
+    if (dots.children.length !== games.length) {
+      dots.innerHTML = '';
+      games.forEach((g, i) => {
+        const b = el('button'); b.type = 'button'; b.appendChild(el('span'));
+        b.addEventListener('click', () => { if (i !== gameIndex) showGame(i, 'swap'); else startRotation(); });
+        dots.appendChild(b);
+      });
+    }
+    Array.from(dots.children).forEach((b, i) => {
+      b.setAttribute('aria-label', gameMeta(games[i])[lang()]);
+      b.setAttribute('aria-pressed', String(i === gameIndex));
+    });
+  }
+
+  // how: 'enter' (first draw), 'swap' (rotation or a dot), 'none' (quiet redraw).
+  function showGame(i, how) {
+    const games = data.leaderboard.games; if (!games.length) return;
+    gameIndex = i; drawDots();
+    const slot = $('game-slot'); const old = slot.firstElementChild; const token = ++swapToken;
+    const put = () => {
+      if (token !== swapToken) return;
+      const card = buildCard(games[gameIndex], games.length > 1);
+      slot.replaceChildren(card);
+      if (how !== 'none') replay(card, 'lb-rise', 0);
+      startRotation(card);
+    };
+    if (how === 'swap' && old && motion()) {
+      stopRotation();
+      old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.then(put, put);
+    } else put();
+  }
+
+  // The card's progress bar is the clock: the card changes the moment it fills,
+  // so the two can never drift apart. Without motion, a plain timer.
+  function startRotation(card) {
+    stopRotation();
+    card = card || $('game-slot').firstElementChild;
+    const games = data.leaderboard.games;
+    if (!card || isFlow() || games.length < 2) return;
+    const bar = card._bar;
+    const next = () => { if (card.isConnected) showGame((gameIndex + 1) % games.length, 'swap'); };
+    if (!motion()) { rotateTimer = setTimeout(next, ROTATE_MS); return; }
+    bar.classList.remove('lb-bar'); void bar.offsetWidth; bar.classList.add('lb-bar');
+    bar.onanimationend = (e) => { if (e.target === bar) next(); };
+  }
+  function stopRotation() {
+    clearTimeout(rotateTimer); rotateTimer = null;
+    const card = $('game-slot').firstElementChild;
+    if (card && card._bar) card._bar.onanimationend = null;
+  }
+
+  // ---------- The whole board ----------
+  // how: 'enter' plays the entrance (first draw, or the first game finishing);
+  // 'quiet' redraws without it (language, layout); 'diff' animates only changes.
+  function render(how) {
+    const c = C(); const lb = data.leaderboard;
+    const ranked = place(lb.combined.slice());
+    if (how === 'diff' && (!lastRanked || !lastRanked.length) && ranked.length) how = 'enter';
+    renderChrome(c, lb);
+    $('right').hidden = false;
+
+    if (how === 'enter') {
+      replay($('top'), 'lb-fade', 0);
+      replay($('kicker'), 'lb-fade', 0);
+      replay($('title'), 'lb-rise', 0);
+    }
+
+    const podium = $('podium');
+    if (!ranked.length) {
+      podEls = [];
+      podium.style.display = 'flex';
+      const note = el('p', 'empty-note', c.empty);
+      podium.replaceChildren(note);
+      if (how === 'enter') replay(note, 'lb-rise', 250);
+    } else {
+      podium.style.display = '';
+      if (how !== 'diff' || podEls.length !== 3) {
+        buildPodium(how === 'enter');
+        for (let pos = 0; pos < 3; pos++) { fillStep(pos, ranked[pos] || null); setStepPoints(pos, ranked[pos] || null, false); }
+      } else updatePodium(ranked);
+    }
+    renderChase(ranked, how === 'diff' && $('chase').children.length ? 'diff' : how);
+    renderGames(how);
+    lastRanked = ranked;
+  }
+
+  function fitStage() {
+    const st = $('stage');
+    if (isFlow()) { st.style.transform = ''; st.style.left = ''; st.style.top = ''; return; }
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    st.style.transform = `scale(${s})`;
+    st.style.left = (innerWidth - 1920 * s) / 2 + 'px';
+    st.style.top = (innerHeight - 1080 * s) / 2 + 'px';
+  }
+
+  // ---------- Toggles ----------
+  function drawToggles() {
+    const t = root.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    const tb = $('theme-btn');
+    tb.innerHTML = t === 'dark' ? '&#9789;' : '&#9788;';
+    tb.setAttribute('aria-label', C().theme(t));
+    tb.title = C().theme(t);
+    const sw = $('lang-switch');
+    sw.hidden = !data || Boolean(fixedLang());
+    sw.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('active', b.dataset.lang === lang()));
+  }
+  $('theme-btn').addEventListener('click', () => {
+    const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('bahjah_theme', next); } catch (e) { /* private mode */ }
+    drawToggles();
+  });
+  $('lang-switch').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lang]');
+    if (!b || !data || b.dataset.lang === lang()) return;
+    root.setAttribute('lang', b.dataset.lang);
+    root.setAttribute('dir', b.dataset.lang === 'ar' ? 'rtl' : 'ltr');
+    try { localStorage.setItem('bahjah_lang', b.dataset.lang); } catch (err) { /* private mode */ }
+    redrawQuietly();
+  });
+
+  function redrawQuietly() {
+    if (!data) return;
+    render('quiet');
+    fitStage();
+    if (motion()) $('stage').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+  }
+
+  // Crossing between TV and phone layouts redraws in the other one.
+  flowMQ.addEventListener('change', () => { root.classList.toggle('flow', flowMQ.matches); redrawQuietly(); });
+  addEventListener('resize', fitStage);
+  // Reduced motion switched on or off mid-evening: restart the rotation the right way.
+  reduced.addEventListener('change', () => { if (data && !isFlow()) startRotation(); });
+
+  // ---------- Data ----------
+  function fetchBoard() {
+    return fetch(`/api/events/${encodeURIComponent(key)}/leaderboard${all ? '?all=1' : ''}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : Promise.reject(res)));
+  }
+
+  function show() {
+    fitStage();
+    $('stage').classList.add('ready');
+    root.style.visibility = '';
+  }
+
+  // Fonts first, so the entrance never plays in one font and lands in another.
+  const fontsReady = Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise((r) => setTimeout(r, 1500))]);
+
+  Promise.all([fetchBoard(), fontsReady])
+    .then(([board]) => {
+      data = board;
+      if (fixedLang()) { root.setAttribute('lang', fixedLang()); root.setAttribute('dir', fixedLang() === 'ar' ? 'rtl' : 'ltr'); }
+      fitStage();
+      render('enter');
+      show();
+    })
+    .catch(() => {
+      const c = COPY[pageLang()];
+      $('title').textContent = c.title;
+      $('podium').style.display = 'flex';
+      $('podium').replaceChildren(el('p', 'empty-note', c.dead));
+      $('right').hidden = true;
+      $('live').closest('.status').hidden = true;
+      show();
+    });
+
   // The board is meant to be left up on a screen: it picks up each finished
   // game within a few seconds. A failed refresh keeps the last board.
-  setInterval(() => { if (data && !document.hidden) load().catch(() => {}); }, 8000);
+  setInterval(() => {
+    if (!data || document.hidden) return;
+    fetchBoard().then((next) => {
+      const changed = JSON.stringify(next.leaderboard) !== JSON.stringify(data.leaderboard);
+      data = next;
+      if (changed) render('diff');
+    }).catch(() => {});
+  }, REFRESH_MS);
 })();
 </script>
 </body>
