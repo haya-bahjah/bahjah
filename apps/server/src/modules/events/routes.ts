@@ -6,6 +6,7 @@ import { createRoomRateLimit } from '../../middleware/rateLimit';
 import { getConnectedUserIds } from '../rooms/presence';
 import { createRoom, findOpenEventRoom, getRoomSummary, RoomError } from '../rooms/service';
 import { eventFixedLang, getEventByLinkKey } from './registry';
+import { getEventLeaderboard } from './leaderboard';
 
 export const eventsRouter = Router();
 
@@ -26,6 +27,8 @@ eventsRouter.get('/:linkKey', (req, res) => {
       logo: event.logo ?? null,
       // The one code every room of the event shows, for the page's join steps.
       roomCode: event.roomCode ?? null,
+      // Whether bahjah.com/<linkKey>/leaderboard exists for it.
+      leaderboard: Boolean(event.leaderboard),
       lang: event.lang,
       gameType: first.gameType,
       maxPlayers: first.maxPlayers,
@@ -36,6 +39,23 @@ eventsRouter.get('/:linkKey', (req, res) => {
       })),
     },
   });
+});
+
+// The event's leaderboard (events/leaderboard.ts), for
+// bahjah.com/<linkKey>/leaderboard. Open to anyone with the link, like the
+// event page. ?all=1 counts games from before the event's start too.
+eventsRouter.get('/:linkKey/leaderboard', async (req, res, next) => {
+  const event = getEventByLinkKey(req.params.linkKey);
+  if (!event || !event.leaderboard) {
+    res.status(404).json({ error: { code: 'EVENT_NOT_FOUND', message: 'This event link is not active.' } });
+    return;
+  }
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ event: { title: event.title, logo: event.logo ?? null, lang: event.lang }, leaderboard: await getEventLeaderboard(event, req.query.all === '1') });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // Opens a new room for the event, of the game named in the body's gameType --

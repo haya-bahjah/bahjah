@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<!-- A private event's leaderboard across its games: bahjah.com/<key>/leaderboard
+     (see index.ts). Players are ranked by placement points -- 3 / 2 / 1 for
+     the top three of every finished game (events/leaderboard.ts) -- with each
+     game's own top three beside the combined ranking. It refreshes itself,
+     so it can sit on a screen all evening. Drawn in the event page's design. -->
+<script src="/assets/prefs-boot.js"></script>
+<title>Bahjah</title>
+<link rel="icon" type="image/png" href="/assets/favicon/favicon-32.png">
+<link rel="apple-touch-icon" href="/assets/favicon/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/assets/design-system/tokens.css">
+<link rel="stylesheet" href="/assets/design-system/base.css">
+<link rel="stylesheet" href="/assets/design-system/arcade.css">
+<link rel="stylesheet" href="/assets/site-chrome.css">
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; font-family:var(--font-body); line-height:1.5; overflow-x:hidden; }
+  h1,h2,h3{ font-family:var(--font-display); margin:0; line-height:1.12; font-weight:700; }
+  p{ margin:0; } a{ color:inherit; }
+  .wrap{ max-width:1180px; margin:0 auto; padding-inline:24px; position:relative; z-index:1; }
+
+  .hero{ padding-block:28px 48px; }
+  .hero-text{ text-align:center; }
+  .ev-logo{ display:block; margin:0 auto; width:min(380px, 80vw); height:auto; }
+  .ev-logo--light{ display:none; }
+  html[data-theme="light"] .ev-logo--dark{ display:none; }
+  html[data-theme="light"] .ev-logo--light{ display:block; }
+  .lb-title{ font-size:clamp(28px,4vw,40px); margin-top:14px; }
+  .lb-meta{ margin-top:8px; font-size:14px; color:var(--text-muted); }
+
+  .lb-layout{ display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:36px; margin-top:28px; align-items:start; }
+  @media (max-width:900px){ .lb-layout{ grid-template-columns:1fr; } }
+  .col-title{ font-size:20px; margin-bottom:12px; }
+
+  .panel{ background:var(--surface-card); border:1px solid var(--border-subtle); border-radius:var(--radius-md); overflow:hidden; }
+  .row{ display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:12px; align-items:center; padding:10px 18px; border-top:1px solid var(--border-subtle); }
+  .row:first-child{ border-top:none; }
+  .rank{ font-family:var(--font-display); font-weight:800; font-size:18px; color:var(--text-muted); text-align:center; }
+  .row.top1 .rank{ color:#f5c518; } .row.top2 .rank{ color:#c9d1d9; } .row.top3 .rank{ color:#d08a4f; }
+  .who{ min-width:0; }
+  .name{ font-weight:800; font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sub{ font-size:12px; color:var(--text-muted); }
+  .pts{ font-family:var(--font-display); font-weight:800; font-size:22px; white-space:nowrap; }
+  .pts small{ font-size:12px; font-weight:700; color:var(--text-muted); margin-inline-start:4px; }
+
+  .games{ display:flex; flex-direction:column; gap:12px; }
+  .game{ display:flex; }
+  .game-art{ flex:none; width:112px; display:flex; align-items:center; justify-content:center; }
+  .game-art img{ width:100%; height:100%; max-height:150px; object-fit:contain; padding:8px; }
+  .game-body{ flex:1; min-width:0; padding:10px 0 6px; }
+  .game-head{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:0 18px 6px; }
+  .game-name{ font-family:var(--font-display); font-weight:800; font-size:17px; }
+  .game .row{ grid-template-columns:30px minmax(0,1fr) auto; padding:6px 18px; border-top:none; }
+  .game .name{ font-size:15px; } .game .pts{ font-size:17px; } .game .rank{ font-size:15px; }
+  .empty{ padding:18px; color:var(--text-muted); font-size:14px; }
+  .ev-note{ margin:24px auto 0; text-align:center; font-weight:700; color:var(--text-secondary); }
+  .ev-note[data-tone="error"]{ color:var(--hot-pink, #ff3ea5); }
+  #lb-ready{ display:none; }
+  .site-header .switch[hidden]{ display:none; }
+</style>
+</head>
+<body class="bh-ds">
+
+<header class="site-header">
+  <div class="wrap nav">
+    <a href="/" class="nav-brand"><img class="brand-logo" src="/assets/logos/bahjah-wordmark.png?v=20260823" alt="Bahjah"></a>
+    <div class="nav-right">
+      <div class="switch" id="ev-switch" hidden>
+        <button type="button" data-lang="en">EN</button>
+        <span class="sep">/</span>
+        <button type="button" data-lang="ar">ع</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <div class="hero-text">
+      <a id="ev-home" href="#"><div id="ev-title"></div></a>
+      <h1 class="lb-title" id="lb-title"></h1>
+      <p class="lb-meta" id="lb-meta"></p>
+    </div>
+    <div id="lb-ready" class="lb-layout">
+      <section>
+        <h2 class="col-title" id="lb-combined-title"></h2>
+        <div class="panel" id="lb-combined"></div>
+      </section>
+      <section>
+        <h2 class="col-title" id="lb-games-title"></h2>
+        <div class="games" id="lb-games"></div>
+      </section>
+    </div>
+    <p class="ev-note" id="ev-note">…</p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap foot-row">
+    <p class="copy lang-fade" data-en="© 2026 Bahjah. All rights reserved." data-ar="© ٢٠٢٦ بهجة. جميع الحقوق محفوظة.">© 2026 Bahjah. All rights reserved.</p>
+    <div class="social-icons">
+      <a class="social-icon" aria-label="X" href="https://x.com/playbahjah?s=11&amp;t=Dk0ESIiNrkNccTDbnlo2gg" target="_blank" rel="noopener noreferrer"><svg class="icon-x" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+      <a class="social-icon" aria-label="TikTok" href="https://www.tiktok.com/@play.bahjah?_r=1&amp;_t=ZS-98BjoxVTPzs" target="_blank" rel="noopener noreferrer"><svg class="icon-tiktok" viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 5.82s.51.5 0 0A4.278 4.278 0 0 1 15.54 3h-3.09v12.4a2.592 2.592 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6c0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64c0 3.33 2.76 5.7 5.69 5.7c3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48z"/></svg></a>
+      <a class="social-icon" aria-label="Instagram" href="https://www.instagram.com/play.bahjah?igsh=MTBkYzN1YWFuZjMwag==" target="_blank" rel="noopener noreferrer"><svg class="icon-instagram" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg></a>
+      <a class="social-icon" aria-label="Snapchat" href="https://snapchat.com/t/HbxqO8hj" target="_blank" rel="noopener noreferrer"><svg class="icon-snapchat" viewBox="0 0 24 24" fill="currentColor"><path d="M12.206.793c.99 0 4.347.276 5.93 3.821.529 1.193.403 3.219.299 4.847l-.003.06c-.012.18-.022.345-.03.51.075.045.203.09.401.09.3-.016.659-.12 1.033-.301.165-.088.344-.104.464-.104.182 0 .359.029.509.09.45.149.734.479.734.838.015.449-.35.839-1.113 1.168-.089.029-.209.075-.344.119-.45.135-1.213.36-1.416.809-.09.224-.061.524.12.868l.015.015c.06.15 1.526 3.475 4.791 4.014.255.044.435.27.42.509 0 .075-.015.135-.03.195-.24.569-1.302.988-3.246 1.271-.059.089-.12.375-.164.57-.029.179-.074.36-.134.553-.076.271-.27.405-.494.405h-.03c-.135 0-.313-.031-.523-.074-.36-.075-.809-.164-1.402-.164-.329 0-.673.03-1.017.089-.672.104-1.239.464-1.898.884-.988.626-2.041 1.276-3.437 1.276-1.398 0-2.451-.65-3.439-1.276-.659-.42-1.226-.78-1.898-.884-.344-.059-.688-.089-1.017-.089-.593 0-1.042.089-1.402.164-.21.043-.388.074-.523.074h-.03c-.224 0-.418-.134-.494-.405-.06-.193-.105-.374-.134-.553-.044-.195-.105-.481-.164-.57-1.944-.283-3.006-.702-3.246-1.271-.015-.06-.03-.12-.03-.195-.015-.239.165-.465.42-.509 3.265-.539 4.731-3.864 4.791-4.014l.015-.015c.181-.344.21-.644.12-.868-.203-.449-.966-.674-1.416-.809-.135-.044-.255-.09-.344-.119-.763-.329-1.128-.719-1.113-1.168 0-.359.284-.689.734-.838.15-.061.327-.09.509-.09.12 0 .299.016.464.104.374.181.733.285 1.033.301.198 0 .326-.045.401-.09-.008-.165-.018-.33-.03-.51l-.003-.06c-.104-1.628-.23-3.654.299-4.847C7.844 1.069 11.201.793 12.206.793z"/></svg></a>
+    </div>
+  </div>
+</footer>
+
+<script src="/assets/session.js"></script>
+<script src="/assets/theme-toggle.js"></script>
+<script>
+(function () {
+  const GAME_COPY = {
+    trivia: { logo: '/assets/logos/trivia-logo.png?v=20260823', bg: '#EFEFE9', en: 'Trivia', ar: 'سؤال و جواب' },
+    auction: { logo: '/assets/logos/auction-logo.jpg?v=20261019c', bg: '#D8612A', en: 'Auction', ar: 'مزاد' },
+    'knows-you-best': { logo: '/assets/logos/knows-you-best-logo.png?v=20260823', bg: '#706CD0', en: 'Knows You Best', ar: 'عارفكم' },
+  };
+  const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+  // After a figure, Arabic takes the plural only for 3–10; 1, 2 and 11+ take the singular.
+  const arN = (n, one, many) => (n >= 3 && n <= 10 ? many : one);
+  const COPY = {
+    ar: {
+      title: 'لوحة الصدارة',
+      combined: 'الترتيب العام',
+      games: 'الأوائل في كل لعبة',
+      meta: (g, p) => (g ? `${num(g)} ${arN(g, 'لعبة', 'ألعاب')} · ${num(p)} لاعب · تتحدّث بعد كل لعبة` : 'تتحدّث بعد كل لعبة'),
+      pts: (n) => `${num(n)} ${arN(n, 'نقطة', 'نقاط')}`,
+      sub: (s) => `${num(s.wins)} فوز · ${num(s.podiums)} مركز في الثلاثة الأوائل · ${num(s.games)} ${arN(s.games, 'لعبة', 'ألعاب')}`,
+      played: (n) => `${num(n)} ${arN(n, 'جولة', 'جولات')}`,
+      empty: 'لا نتائج بعد — تمتلئ اللوحة مع انتهاء كل لعبة.',
+      gameEmpty: 'لم تنتهِ أي لعبة بعد.',
+      how: 'الأول ٣ نقاط، الثاني نقطتان، الثالث نقطة، في كل لعبة.',
+      dead: 'هذا الرابط غير مفعّل.',
+    },
+    en: {
+      title: 'Leaderboard',
+      combined: 'Overall ranking',
+      games: 'Top 3 in each game',
+      meta: (g, p) => (g ? `${g} game${g === 1 ? '' : 's'} · ${p} player${p === 1 ? '' : 's'} · updates after every game` : 'Updates after every game'),
+      pts: (n) => `${n} pt${n === 1 ? '' : 's'}`,
+      sub: (s) => `${s.wins} win${s.wins === 1 ? '' : 's'} · ${s.podiums} top-3 · ${s.games} game${s.games === 1 ? '' : 's'}`,
+      played: (n) => `${n} played`,
+      empty: 'No results yet — the board fills in as each game wraps up.',
+      gameEmpty: 'No game finished yet.',
+      how: '1st place earns 3 points, 2nd 2, 3rd 1, in every game.',
+      dead: 'This link is not active.',
+    },
+  };
+  const parts = location.pathname.split('/').filter(Boolean);
+  const key = decodeURIComponent(parts[parts.length - 2] || '');
+  const all = new URLSearchParams(location.search).get('all') === '1';
+  const note = document.getElementById('ev-note');
+  const langSwitch = document.getElementById('ev-switch');
+  let data = null;
+
+  const pageLang = () => (document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'ar');
+  const fixedLang = () => (data && data.event.lang !== 'both' ? data.event.lang : null);
+  const lang = () => fixedLang() || pageLang();
+  const num = (n) => (lang() === 'ar' ? String(n).replace(/\d/g, (d) => AR_DIGITS[d]) : String(n));
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+
+  function applyLang(next) {
+    document.documentElement.setAttribute('lang', next);
+    document.documentElement.setAttribute('dir', next === 'ar' ? 'rtl' : 'ltr');
+    try { localStorage.setItem('bahjah_lang', next); } catch (e) { /* private mode */ }
+    document.querySelectorAll('footer [data-en][data-ar]').forEach((n) => { n.textContent = n.dataset[next]; });
+    langSwitch.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('active', b.dataset.lang === next));
+  }
+  langSwitch.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lang]');
+    if (!b || !data) return;
+    applyLang(b.dataset.lang);
+    render();
+  });
+
+  function row(s, i, c, withSub) {
+    const r = el('div', `row${i < 3 ? ` top${i + 1}` : ''}`);
+    const who = el('div', 'who');
+    who.appendChild(el('div', 'name', s.name));
+    if (withSub) who.appendChild(el('div', 'sub', c.sub(s)));
+    const pts = el('div', 'pts', num(s.points));
+    pts.appendChild(el('small', '', c.pts(s.points).replace(/^\S+\s/, '')));
+    r.append(el('div', 'rank', num(s.place)), who, pts);
+    return r;
+  }
+  // Places for the board itself: players level on every count share one.
+  function place(list) {
+    list.forEach((s, i) => {
+      const prev = list[i - 1];
+      s.place = prev && prev.points === s.points && prev.wins === s.wins && prev.podiums === s.podiums ? prev.place : i + 1;
+    });
+    return list;
+  }
+
+  function render() {
+    const l = lang(); const c = COPY[l]; const lb = data.leaderboard;
+    document.title = `Bahjah — ${c.title} · ${data.event.title[l]}`;
+    const title = document.getElementById('ev-title');
+    title.innerHTML = '';
+    if (data.event.logo) {
+      [['src', 'ev-logo ev-logo--dark'], ['srcLight', 'ev-logo ev-logo--light']].forEach(([k, cls]) => {
+        const img = el('img', cls); img.src = data.event.logo[k]; img.alt = data.event.title[l]; title.appendChild(img);
+      });
+    } else title.appendChild(el('h2', '', data.event.title[l]));
+    document.getElementById('ev-home').href = `/${key === 'almuhaidib' ? key : `event/${key}`}`;
+    document.getElementById('lb-title').textContent = c.title;
+    document.getElementById('lb-meta').textContent = `${c.meta(lb.gamesPlayed, lb.players)} · ${c.how}`;
+    document.getElementById('lb-combined-title').textContent = c.combined;
+    document.getElementById('lb-games-title').textContent = c.games;
+
+    const combined = document.getElementById('lb-combined');
+    combined.innerHTML = '';
+    if (!lb.combined.length) combined.appendChild(el('div', 'empty', c.empty));
+    place(lb.combined).slice(0, 12).forEach((s, i) => combined.appendChild(row(s, s.place - 1, c, true)));
+
+    const games = document.getElementById('lb-games');
+    games.innerHTML = '';
+    lb.games.forEach((g) => {
+      const copy = GAME_COPY[g.gameType] || { en: g.gameType, ar: g.gameType };
+      const card = el('div', 'panel game');
+      if (copy.logo) {
+        const art = el('div', 'game-art'); art.style.background = copy.bg;
+        const img = el('img'); img.src = copy.logo; img.alt = ''; art.appendChild(img); card.appendChild(art);
+      }
+      const body = el('div', 'game-body');
+      const head = el('div', 'game-head');
+      head.append(el('span', 'game-name', copy[l]), el('span', 'sub', c.played(g.gamesPlayed)));
+      body.appendChild(head);
+      if (!g.top.length) body.appendChild(el('div', 'empty', c.gameEmpty));
+      place(g.top).forEach((s) => body.appendChild(row(s, s.place - 1, c, false)));
+      card.appendChild(body);
+      games.appendChild(card);
+    });
+    document.getElementById('lb-ready').style.display = 'grid';
+  }
+
+  function load() {
+    return fetch(`/api/events/${encodeURIComponent(key)}/leaderboard${all ? '?all=1' : ''}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : Promise.reject(res)))
+      .then((next) => {
+        const first = !data;
+        data = next;
+        if (first) {
+          if (fixedLang()) applyLang(fixedLang()); else langSwitch.hidden = false;
+          note.style.display = 'none';
+        }
+        render();
+      });
+  }
+
+  applyLang(pageLang());
+  load()
+    .catch(() => { note.textContent = COPY[lang()].dead; note.setAttribute('data-tone', 'error'); })
+    .finally(() => { document.documentElement.style.visibility = ''; });
+  // The board is meant to be left up on a screen: it picks up each finished
+  // game within a few seconds. A failed refresh keeps the last board.
+  setInterval(() => { if (data && !document.hidden) load().catch(() => {}); }, 8000);
+})();
+</script>
+</body>
+</html>
