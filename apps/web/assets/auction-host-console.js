@@ -201,7 +201,7 @@
         <div class="auc-tv-screen auc-ground g-oxblood"><div class="auc-tv-main" style="align-items:center; justify-content:center; text-align:center;">
           <div style="width:200px;">${U.mark('cream')}</div>
           <h1 class="auc-display" style="font-size:72px;">${t('Room closed', 'الغرفة انتهت')}</h1>
-          <p style="font-size:18px;">${esc(t(`You ended this game (code: ${code}).`, `أنهيت هذي اللعبة (الرمز: ${code}).`))}</p>
+          <p style="font-size:18px;">${esc(t(`You ended this game (code: ${code.length === 5 ? code.slice(0, 4) : code}).`, `أنهيت هذي اللعبة (الرمز: ${code.length === 5 ? code.slice(0, 4) : code}).`))}</p>
           <a class="auc-btn auc-btn--cream" href="auction.html">${t('Start a new room', 'ابدأ غرفة جديدة')}</a>
         </div></div>`, '', `ended|${U.lang()}`);
     }

@@ -4,7 +4,7 @@ import { prisma } from '../../db/prisma';
 import { generateUniqueRoomCode } from './codes';
 import { getGameEngine } from '../games/engine';
 import { computeAccess } from '../payments/access';
-import { eventFixedLang, getEventById, getEventGame } from '../events/registry';
+import { eventFixedLang, getEventById, getEventGame, isReservedRoomCode } from '../events/registry';
 import { fromPrismaGameType, fromPrismaRoomStatus, toPrismaGameType } from './mappers';
 
 export class RoomError extends Error {
@@ -70,6 +70,7 @@ function eventSummary(eventId: string | null, gameType: GameType): RoomSummary['
     title: event.title,
     lang: event.lang,
     maxPlayers: roomPlayerLimits(gameType, eventId).max,
+    ...(event.roomCode ? { roomCode: event.roomCode } : {}),
   };
 }
 
@@ -190,21 +191,81 @@ export async function createRoom(
   eventId: string | null = null
 ) {
   const displayMode = resolveDisplayMode(gameType, requestedDisplayMode);
-  const code = await generateUniqueRoomCode(async (candidate) => {
+  // An event game with a fixed code (EventGame.roomCode) always opens under
+  // it, taking it from whichever room held it before.
+  const fixedCode = getEventGame(eventId, gameType)?.roomCode ?? null;
+  const data = (code: string) => ({
+    code,
+    gameType: toPrismaGameType(gameType),
+    displayMode,
+    eventId,
+    hostId,
+    members: { create: { userId: hostId, isHost: true } },
+  });
+  if (!fixedCode) return prisma.room.create({ data: data(await newRoomCode()) });
+
+  // Two hosts pressing the same game at once both free the code and race to
+  // create; the loser frees it again and takes it.
+  for (let attempt = 0; ; attempt++) {
+    await claimEventRoomCode(fixedCode);
+    try {
+      return await prisma.room.create({ data: data(fixedCode) });
+    } catch (err) {
+      if (attempt >= 2 || (err as { code?: string }).code !== 'P2002') throw err;
+    }
+  }
+}
+
+function newRoomCode(): Promise<string> {
+  return generateUniqueRoomCode(async (candidate) => {
+    if (isReservedRoomCode(candidate)) return true;
     const existing = await prisma.room.findUnique({ where: { code: candidate } });
     return existing !== null;
   });
+}
 
-  return prisma.room.create({
-    data: {
-      code,
-      gameType: toPrismaGameType(gameType),
-      displayMode,
-      eventId,
-      hostId,
-      members: { create: { userId: hostId, isHost: true } },
-    },
-  });
+// Called once the room that held a fixed event code has been moved off it,
+// with that code: the socket layer clears the code's timers, live state and
+// connections (rooms/socket.ts), so nothing of the old room reaches the new.
+type RoomCodeRetiredHandler = (code: string, gameType: GameType) => Promise<void>;
+let onRoomCodeRetired: RoomCodeRetiredHandler = async () => {};
+export function setRoomCodeRetiredHandler(handler: RoomCodeRetiredHandler): void {
+  onRoomCodeRetired = handler;
+}
+
+// Frees a fixed event code (EventGame.roomCode) for a new room. The room
+// holding it is ended and moved to an ordinary random code, so its history
+// and its players' records stay as they were; whoever is still on its screens
+// is told the room has ended.
+export async function claimEventRoomCode(code: string): Promise<void> {
+  const old = await prisma.room.findUnique({ where: { code } });
+  if (!old) return;
+  const moved = await newRoomCode();
+  await prisma.$transaction([
+    prisma.room.update({ where: { id: old.id }, data: { code: moved, status: 'ended' } }),
+    prisma.triviaCustomQuestion.updateMany({ where: { roomCode: code }, data: { roomCode: moved } }),
+    prisma.knowsYouBestCustomPrompt.updateMany({ where: { roomCode: code }, data: { roomCode: moved } }),
+  ]);
+  await onRoomCodeRetired(code, fromPrismaGameType(old.gameType));
+}
+
+// The open room, if any, that holds an event game's fixed code.
+export async function findOpenEventRoom(code: string) {
+  const room = await prisma.room.findUnique({ where: { code } });
+  return room && room.status !== 'ended' ? room : null;
+}
+
+// The rooms open under an event's shared code (GameEvent.roomCode): one per
+// game at most, in the order the event lists its games.
+export async function openRoomsForEventCode(
+  event: { games: { gameType: GameType; roomCode?: string }[] }
+): Promise<{ code: string; gameType: GameType }[]> {
+  const codes = event.games.map((g) => g.roomCode).filter((c): c is string => Boolean(c));
+  const rooms = await prisma.room.findMany({ where: { code: { in: codes }, status: { not: 'ended' } } });
+  return codes
+    .map((c) => rooms.find((r) => r.code === c))
+    .filter((r): r is NonNullable<typeof r> => Boolean(r))
+    .map((r) => ({ code: r.code, gameType: fromPrismaGameType(r.gameType) }));
 }
 
 // A room that is already at its game's cap must not take anybody else: the
