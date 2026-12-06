@@ -178,9 +178,12 @@
     if (key && key === lastKey) return;
     lastKey = key || null;
     const narrow = window.innerWidth < 900;
+    // More than the game's usual ten players (a private event's room takes
+    // up to 25): the lists on every screen are drawn compact so they fit.
+    const crowded = players().length > 10;
     document.body.classList.toggle('is-tv', !narrow);
     mount.innerHTML = `
-      <div class="auc-tv-frame ${narrow ? 'is-narrow' : ''}">
+      <div class="auc-tv-frame ${narrow ? 'is-narrow' : ''} ${crowded ? 'is-crowded' : ''}">
         <div class="auc-tv" id="hc-stage">${screenHtml}${controls(ctrlExtra)}</div>
       </div>`;
     if (!narrow) U.fitTv(document.getElementById('hc-stage'));
@@ -238,7 +241,7 @@
     return (d.order || []).map((id) => {
       const n = counts[id] || 0;
       return `<div class="row ${n > 0 && n === lead ? 'is-lead' : ''}">
-        ${paddleOf(id, d, { size: 44, colour: CREAM })}<span class="nm">${esc(nameOf(id))}</span>
+        ${paddleOf(id, d, { size: players().length > 10 ? 28 : 44, colour: CREAM })}<span class="nm">${esc(nameOf(id))}</span>
         <span class="track"><i style="width:${Math.round((n / top) * 100)}%"></i></span>
         <b class="auc-num">${num(n)}</b><span>${done.has(id) ? '✓' : ''}</span>
       </div>`;
@@ -314,8 +317,13 @@
     const r = d.lastRound || {};
     const catName = U.gameLang(d) === 'ar' ? r.categoryNameAr || r.categoryName : r.categoryName;
     const sold = (r.winnerUserIds || []).length > 0;
-    const rows = (d.order || []).map((id) => ({ id, n: (r.counts || {})[id] || 0 }))
+    // A crowded room (a private event's, up to 25) shows the top ten counts:
+    // each rung rises a beat after the last, so all 25 would hold SOLD! back
+    // past the end of the results screen. Everyone's total stays on the
+    // leaderboard beside the next lot.
+    const allRows = (d.order || []).map((id) => ({ id, n: (r.counts || {})[id] || 0 }))
       .sort((a, b) => a.n - b.n || seatIndex(a.id, d) - seatIndex(b.id, d));
+    const rows = allRows.length > 10 ? allRows.slice(-10) : allRows;
     const top = Math.max(1, r.topCount || 0);
     const delay = rows.length * RISE_MS + 200;
     const names = (r.winnerUserIds || []).map(nameOf).join(t(' & ', ' و'));
@@ -341,7 +349,9 @@
   }
 
   function renderStandings(d) {
-    const rows = ranked(d);
+    // The top ten in a crowded room (see renderResult); the leaderboard beside
+    // each lot lists everyone.
+    const rows = ranked(d).slice(0, 10);
     const lead = rows[0];
     const top = Math.max(1, ...rows.map((r) => r.score));
     stage(`

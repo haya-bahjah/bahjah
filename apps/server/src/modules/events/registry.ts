@@ -1,20 +1,21 @@
 import type { GameType } from '@bahjah/shared';
+import type { TriviaQuestion } from '../games/trivia/questionBank';
+import { ALMUHAIDIB_CATEGORY, ALMUHAIDIB_TRIVIA } from './almuhaidibTrivia';
 
 // Private event games: a game opened from a link handed out for one event.
 //
-// On staging only Welcome to a Saudi Home runs as an event (gameType
-// 'saudi-home'), playing that game's own content bank
-// (games/saudiHome/content.ts). Its public, paid way in is Hayakom
-// (hayakom.html), an ordinary room that is not an event. Knows You Best events
-// are left out here so that Knows You Best on staging is exactly what it was
-// before Saudi Home arrived.
+// Welcome to a Saudi Home runs as an event (gameType 'saudi-home'), playing
+// that game's own content bank (games/saudiHome/content.ts). Its public, paid
+// way in is Hayakom (hayakom.html), an ordinary room that is not an event.
+// The Almuhaidib event offers three ordinary games -- Trivia on its own
+// questions, Auction and Knows You Best -- from one page.
 //
 // Whoever opens the link gets a room of their own -- several groups at one
 // event can each run a game at the same time -- and that room is stamped with
 // the event's id (Room.eventId), which is what the rest of the server reads to
 // give it the event's rules:
 //
-//   - its player limit, in place of the game's usual one
+//   - its player limits, in place of the game's usual ones
 //     (rooms/service.ts roomPlayerLimits);
 //   - a free start: nobody needs a Day Pass to begin or replay it
 //     (rooms/service.ts assertHostMayStart).
@@ -22,17 +23,32 @@ import type { GameType } from '@bahjah/shared';
 // The link key is the secret. It is not listed anywhere on the site, and
 // removing an event from EVENTS turns its link off; rooms already open keep
 // running under the ordinary rules from then on.
+// One of the games an event's page offers. Most events offer one; the
+// Almuhaidib event offers three, each opening a room of its own.
+export interface EventGame {
+  gameType: GameType;
+  // Override GAME_PLAYER_LIMITS[gameType] for the event's rooms of this game.
+  // minPlayers is optional: left out, the game's own floor stands.
+  maxPlayers: number;
+  minPlayers?: number;
+  // Trivia only: the event's own question set. When present, it is the whole
+  // pool for the event's Trivia rooms, and the host's category picker is
+  // replaced by a fixed category (trivia/config.ts, trivia-lobby-config.js).
+  triviaBank?: { title: { en: string; ar: string }; questions: TriviaQuestion[] };
+}
+
 export interface GameEvent {
   id: string;
   // The last path segment of the private link: bahjah.com/event/<linkKey>.
+  // An event may also have a short address of its own (see index.ts).
   linkKey: string;
-  gameType: GameType;
+  games: EventGame[];
   // Shown on the event's landing page and the lobby.
   title: { en: string; ar: string };
-  // Overrides GAME_PLAYER_LIMITS[gameType].max for the event's rooms.
-  maxPlayers: number;
-  // The language every screen of the event's rooms is shown in.
-  lang: 'en' | 'ar';
+  // The language every screen of the event's rooms is shown in, or 'both':
+  // the page opens in the visitor's language and every player can switch on
+  // their own phone, as in an ordinary room.
+  lang: 'en' | 'ar' | 'both';
 }
 
 const EVENTS: GameEvent[] = [
@@ -40,10 +56,28 @@ const EVENTS: GameEvent[] = [
     // October 14, 2026. Stays live until it is taken out of this list.
     id: 'saudi-home-oct14',
     linkKey: 'saudi-home-Rk7pQ2vXm9Ld',
-    gameType: 'saudi-home',
+    games: [{ gameType: 'saudi-home', maxPlayers: 12 }],
     title: { en: 'Welcome to a Saudi Home', ar: 'حياكم في بيت سعودي' },
-    maxPlayers: 12,
     lang: 'en',
+  },
+  {
+    // Al Muhaidib Group's corporate event, January 14, 2027, at
+    // bahjah.com/almuhaidib. Stays live until the owner asks to take it down
+    // (remove this entry). Bahjah branding until the client's arrives.
+    id: 'almuhaidib-2027',
+    linkKey: 'almuhaidib',
+    games: [
+      {
+        gameType: 'trivia',
+        minPlayers: 2,
+        maxPlayers: 25,
+        triviaBank: { title: ALMUHAIDIB_CATEGORY, questions: ALMUHAIDIB_TRIVIA },
+      },
+      { gameType: 'auction', minPlayers: 3, maxPlayers: 25 },
+      { gameType: 'knows-you-best', minPlayers: 3, maxPlayers: 25 },
+    ],
+    title: { en: 'Al Muhaidib Group', ar: 'مجموعة المهيدب' },
+    lang: 'both',
   },
 ];
 
@@ -54,4 +88,16 @@ export function getEventByLinkKey(linkKey: string): GameEvent | null {
 export function getEventById(id: string | null | undefined): GameEvent | null {
   if (!id) return null;
   return EVENTS.find((e) => e.id === id) ?? null;
+}
+
+// The event's entry for one game, or null when the room is not an event room
+// (or its event no longer offers that game).
+export function getEventGame(eventId: string | null | undefined, gameType: GameType): EventGame | null {
+  return getEventById(eventId)?.games.find((g) => g.gameType === gameType) ?? null;
+}
+
+// The single language an event's screens are fixed to, or null when players
+// choose their own.
+export function eventFixedLang(event: GameEvent | null): 'en' | 'ar' | null {
+  return event && event.lang !== 'both' ? event.lang : null;
 }

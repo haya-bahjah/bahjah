@@ -6,6 +6,10 @@ export const TRIVIA_DIFFICULTIES: readonly TriviaDifficulty[] = ['easy', 'medium
 export interface TriviaQuestion {
   id: string;
   category: string;
+  // The category's Arabic name, where the category has one of its own
+  // (a private event's question set). Bank categories are translated on the
+  // client instead.
+  categoryAr?: string;
   // Bank questions always carry one; host-authored custom questions never
   // do -- they play at whatever mix of difficulties the host picked.
   difficulty?: TriviaDifficulty;

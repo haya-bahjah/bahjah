@@ -26,19 +26,37 @@
   *{ box-sizing:border-box; }
   body{ margin:0; color:var(--text-primary); font-family:var(--font-body); line-height:1.5; min-height:100vh; }
   .wrap{ max-width:720px; margin:0 auto; padding-inline:16px; }
-  .ev{ display:flex; flex-direction:column; align-items:center; gap:22px; padding:48px 0 64px; text-align:center; }
+  .ev{ display:flex; flex-direction:column; align-items:center; gap:22px; padding:48px 16px 64px; text-align:center; }
   .ev-mark{ height:64px; width:auto; display:block; }
   .ev-box{ width:100%; }
   .ev-start{ min-width:240px; }
   .ev-start[disabled]{ opacity:.6; cursor:wait; }
   .ev-hint{ margin:0; font-size:14px; color:var(--text-muted); max-width:420px; }
   #ev-ready{ display:none; flex-direction:column; align-items:center; gap:22px; width:100%; }
+  /* An event that offers several games: one card per game. */
+  #ev-games{ display:none; width:100%; gap:16px; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); }
+  .ev-card{ display:flex; flex-direction:column; align-items:center; gap:12px; padding:22px 18px; border-radius:var(--radius-lg, 16px); border:2px solid var(--border-strong, rgba(255,255,255,.18)); background:var(--surface-1, rgba(255,255,255,.04)); text-align:center; }
+  .ev-card-logo{ height:72px; width:auto; max-width:100%; object-fit:contain; display:block; border-radius:10px; }
+  .ev-card-name{ margin:0; font-size:22px; font-weight:800; line-height:1.2; }
+  .ev-card-line{ margin:0; font-size:14px; color:var(--text-muted); flex:1; }
+  .ev-card-players{ margin:0; font-size:13px; font-weight:700; color:var(--text-secondary, inherit); }
+  .ev-card .bh-btn{ width:100%; white-space:nowrap; font-size:16px; padding-inline:12px; }
+  .ev-card .bh-btn[disabled]{ opacity:.6; cursor:wait; }
+  .site-header .switch[hidden]{ display:none; }
 </style>
 </head>
 <body class="kyb">
 <header class="site-header">
   <div class="wrap nav">
     <a href="/" class="nav-brand"><img class="brand-logo" src="/assets/logos/bahjah-wordmark.png?v=20260823" alt="Bahjah"></a>
+    <div class="nav-right">
+      <!-- Only for an event whose players pick their own language. -->
+      <div class="switch" id="ev-switch" hidden>
+        <button type="button" data-lang="en">EN</button>
+        <span class="sep">/</span>
+        <button type="button" data-lang="ar">ع</button>
+      </div>
+    </div>
   </div>
 </header>
 
@@ -51,8 +69,9 @@
       <span class="kyb-splash-line is-b" id="ev-title" style="font-size:clamp(28px,6vw,52px); margin-top:10px;"></span>
     </div>
     <button type="button" class="bh-btn bh-btn--hot bh-btn--lg ev-start" id="ev-start"></button>
-    <p class="ev-hint" id="ev-hint"></p>
   </div>
+  <div id="ev-games"></div>
+  <p class="ev-hint" id="ev-hint" style="display:none"></p>
 </main>
 
 <footer class="site-footer">
@@ -70,13 +89,29 @@
 <script src="/assets/session.js"></script>
 <script>
 (function () {
-  // Per game, then per language. Knows You Best is the default for any event
-  // whose game has no entry of its own.
+  // Per game, then per language: the name, the line under it on a card, and
+  // the logo. Knows You Best is the default for a one-game event whose game
+  // has no entry of its own.
   const GAME_COPY = {
     'saudi-home': {
       mark: null,
       ar: { game: 'حياكم في بيت سعودي' },
       en: { game: 'Welcome to a Saudi Home' },
+    },
+    trivia: {
+      mark: '/assets/logos/trivia-logo.png',
+      ar: { game: 'سؤال وجواب', line: 'الشاشة للأسئلة، والجوال للإجابة.' },
+      en: { game: 'Trivia', line: 'Questions on the screen, answers on your phone.' },
+    },
+    auction: {
+      mark: '/assets/logos/auction-logo.jpg',
+      ar: { game: 'مزاد', line: 'الكل يكتب أكثر عدد من الإجابات قبل ما يخلص الوقت، واللي يكتب أكثر ياخذ المزاد.' },
+      en: { game: 'Auction', line: 'Name as many answers as you can before the clock runs out. Most answers wins the lot.' },
+    },
+    'knows-you-best': {
+      mark: '/assets/logos/knows-you-best-logo.png?v=20260823',
+      ar: { game: 'عارفكم', line: 'مين فيكم عارفكم؟' },
+      en: { game: 'Knows You Best', line: 'Who knows you best?' },
     },
   };
   const COPY = {
@@ -84,6 +119,7 @@
       game: 'عارفكم',
       start: 'ابدأ اللعبة',
       starting: 'جارٍ تجهيز الغرفة…',
+      players: (min, max) => `من ${min} إلى ${max} لاعبين`,
       hint: 'افتح هذه الصفحة على الشاشة الكبيرة. سيظهر رمز QR يمسحه اللاعبون بجوالاتهم للانضمام.',
       dead: 'هذا الرابط غير مفعّل.',
       failed: 'تعذّر إنشاء الغرفة — حاول مرة أخرى.',
@@ -92,6 +128,7 @@
       game: 'Knows You Best',
       start: 'Start the game',
       starting: 'Setting up the room…',
+      players: (min, max) => `${min}–${max} players`,
       hint: 'Open this page on the big screen. A QR code will appear for players to scan with their phones.',
       dead: 'This link is not active.',
       failed: 'Could not create the room — please try again.',
@@ -101,13 +138,21 @@
   const key = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '');
   const note = document.getElementById('ev-note');
   const ready = document.getElementById('ev-ready');
+  const gamesBox = document.getElementById('ev-games');
+  const hintEl = document.getElementById('ev-hint');
   const startBtn = document.getElementById('ev-start');
+  const langSwitch = document.getElementById('ev-switch');
   let event = null;
+  let busy = false;
 
-  function t() {
-    const lang = event ? event.lang : (document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'ar');
-    const game = event && GAME_COPY[event.gameType];
-    return Object.assign({}, COPY[lang], game ? game[lang] : {});
+  const pageLang = () => (document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'ar');
+  // The language the event fixes, or null when each visitor picks their own.
+  const fixedLang = () => (event && event.lang !== 'both' ? event.lang : null);
+  const lang = () => fixedLang() || pageLang();
+
+  function t(gameType) {
+    const game = GAME_COPY[gameType || (event && event.gameType)];
+    return Object.assign({}, COPY[lang()], game ? game[lang()] : {});
   }
 
   function showNote(text, tone) {
@@ -116,49 +161,110 @@
     note.style.display = '';
   }
 
-  // The event's language is the page's, and is remembered so the lobby and
-  // the game this page hands over to open in it too.
-  function applyLang(lang) {
-    document.documentElement.setAttribute('lang', lang);
-    document.documentElement.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
-    try { localStorage.setItem('bahjah_lang', lang); } catch (e) { /* private mode */ }
+  // The page's language is remembered so the lobby and the game this page
+  // hands over to open in it too.
+  function applyLang(next) {
+    document.documentElement.setAttribute('lang', next);
+    document.documentElement.setAttribute('dir', next === 'ar' ? 'rtl' : 'ltr');
+    try { localStorage.setItem('bahjah_lang', next); } catch (e) { /* private mode */ }
     // The shared footer's line.
-    document.querySelectorAll('[data-en][data-ar]').forEach((el) => { el.textContent = el.dataset[lang]; });
+    document.querySelectorAll('footer [data-en][data-ar]').forEach((el) => { el.textContent = el.dataset[next]; });
+    langSwitch.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('active', b.dataset.lang === next));
   }
 
-  applyLang(document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'ar');
+  langSwitch.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lang]');
+    if (!b || !event) return;
+    applyLang(b.dataset.lang);
+    render();
+  });
+
+  function render() {
+    const l = lang();
+    document.title = `Bahjah — ${event.title[l]}`;
+    document.getElementById('ev-title').textContent = event.title[l];
+    hintEl.textContent = COPY[l].hint;
+    hintEl.style.display = '';
+    const mark = document.getElementById('ev-mark');
+    if (event.games.length > 1) {
+      // Several games: the event's name above a card for each.
+      if (mark) mark.remove();
+      document.getElementById('ev-game').textContent = '';
+      document.getElementById('ev-game').style.display = 'none';
+      startBtn.style.display = 'none';
+      ready.style.display = 'flex';
+      gamesBox.innerHTML = '';
+      event.games.forEach((g) => {
+        const c = t(g.gameType);
+        const card = document.createElement('section');
+        card.className = 'ev-card';
+        const logo = GAME_COPY[g.gameType] && GAME_COPY[g.gameType].mark;
+        if (logo) {
+          const img = document.createElement('img');
+          img.className = 'ev-card-logo';
+          img.src = logo;
+          img.alt = '';
+          card.appendChild(img);
+        }
+        const name = document.createElement('h2');
+        name.className = 'ev-card-name';
+        name.textContent = c.game;
+        const line = document.createElement('p');
+        line.className = 'ev-card-line';
+        line.textContent = c.line || '';
+        const players = document.createElement('p');
+        players.className = 'ev-card-players';
+        players.textContent = COPY[l].players(g.minPlayers, g.maxPlayers);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bh-btn bh-btn--hot bh-btn--lg';
+        btn.textContent = COPY[l].start;
+        btn.addEventListener('click', () => start(g.gameType, btn));
+        card.append(name, line, players, btn);
+        gamesBox.appendChild(card);
+      });
+      gamesBox.style.display = 'grid';
+      return;
+    }
+    const c = t();
+    document.getElementById('ev-game').textContent = c.game;
+    const game = GAME_COPY[event.gameType];
+    if (mark) {
+      if (game && game.mark === null) mark.remove();
+      else mark.style.visibility = '';
+    }
+    startBtn.textContent = c.start;
+    ready.style.display = 'flex';
+  }
+
+  applyLang(pageLang());
 
   fetch(`/api/events/${encodeURIComponent(key)}`)
     .then((res) => (res.ok ? res.json() : Promise.reject(res)))
     .then((data) => {
       event = data.event;
+      if (!Array.isArray(event.games)) event.games = [{ gameType: event.gameType, maxPlayers: event.maxPlayers }];
       // Welcome to a Saudi Home has its own start screen, drawn in its own
       // design, inside the game's page.
-      if (event.gameType === 'saudi-home') {
+      if (event.games.length === 1 && event.gameType === 'saudi-home') {
         location.replace(`/saudi-home-lobby.html?event=${encodeURIComponent(key)}&lang=${event.lang}`);
         return;
       }
-      applyLang(event.lang);
-      const c = t();
-      document.title = `Bahjah — ${event.title[event.lang]}`;
-      document.getElementById('ev-game').textContent = c.game;
-      const mark = document.getElementById('ev-mark');
-      const game = GAME_COPY[event.gameType];
-      if (game && game.mark === null) mark.remove();
-      else mark.style.visibility = '';
-      document.getElementById('ev-title').textContent = event.title[event.lang];
-      document.getElementById('ev-hint').textContent = c.hint;
-      startBtn.textContent = c.start;
+      if (fixedLang()) applyLang(fixedLang());
+      else langSwitch.hidden = false;
       note.style.display = 'none';
-      ready.style.display = 'flex';
+      render();
     })
     .catch(() => showNote(t().dead, 'error'))
     .finally(() => { document.documentElement.style.visibility = ''; });
 
-  startBtn.addEventListener('click', () => {
-    const c = t();
-    startBtn.disabled = true;
-    startBtn.textContent = c.starting;
+  function start(gameType, btn) {
+    if (busy) return;
+    busy = true;
+    const c = t(gameType);
+    btn.disabled = true;
+    btn.textContent = c.starting;
+    note.style.display = 'none';
     // Signed in (or still holding a guest pass from earlier tonight): host as
     // that identity. Otherwise the server makes a guest host and returns its
     // token, kept exactly as a guest who joined by QR code would keep theirs.
@@ -170,19 +276,25 @@
     fetch(`/api/events/${encodeURIComponent(key)}/rooms`, {
       method: 'POST',
       headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: `Bearer ${token}` } : {}),
-      body: '{}',
+      body: JSON.stringify({ gameType }),
     })
       .then((res) => res.json().then((data) => (res.ok ? data : Promise.reject(data))))
       .then((data) => {
         if (data.token && data.user) BahjahSession.saveGuest(data.token, data.user);
-        location.href = `/${data.room.gameType}-lobby.html?code=${encodeURIComponent(data.room.code)}&lang=${event.lang}`;
+        // A fixed-language event opens its lobby in that language; otherwise
+        // the lobby opens in the language picked here, and every player can
+        // switch on their own phone.
+        location.href = `/${data.room.gameType}-lobby.html?code=${encodeURIComponent(data.room.code)}&lang=${lang()}`;
       })
       .catch(() => {
-        startBtn.disabled = false;
-        startBtn.textContent = c.start;
+        busy = false;
+        btn.disabled = false;
+        btn.textContent = c.start;
         showNote(c.failed, 'error');
       });
-  });
+  }
+
+  startBtn.addEventListener('click', () => start(event && event.gameType, startBtn));
 })();
 </script>
 </body>

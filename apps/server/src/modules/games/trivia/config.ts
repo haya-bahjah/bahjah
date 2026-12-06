@@ -1,5 +1,6 @@
 import { prisma } from '../../../db/prisma';
 import { redis } from '../../../db/redis';
+import { getEventGame, type EventGame } from '../../events/registry';
 import {
   getBankCategoriesSync,
   getQuestionBankSync,
@@ -107,7 +108,18 @@ export async function replaceCustomQuestions(code: string, customCategories: Tri
   ]);
 }
 
+// A private event's own question set, when the room was opened from an event
+// that brought one (events/registry.ts EventGame.triviaBank). It replaces the
+// host's choice of categories and difficulties altogether.
+export async function getEventTriviaBank(code: string): Promise<NonNullable<EventGame['triviaBank']> | null> {
+  const room = await prisma.room.findUnique({ where: { code }, select: { eventId: true } });
+  return getEventGame(room?.eventId, 'trivia')?.triviaBank ?? null;
+}
+
 export async function resolveTriviaPool(code: string, config: TriviaRoomConfig): Promise<TriviaQuestion[]> {
+  const eventBank = await getEventTriviaBank(code);
+  if (eventBank) return eventBank.questions;
+
   const bankMatches = getQuestionBankSync().filter(
     (q) => config.difficulties.includes(q.difficulty) && config.categories.includes(q.category)
   );

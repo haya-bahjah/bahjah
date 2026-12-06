@@ -4,7 +4,7 @@ import { prisma } from '../../db/prisma';
 import { generateUniqueRoomCode } from './codes';
 import { getGameEngine } from '../games/engine';
 import { computeAccess } from '../payments/access';
-import { getEventById } from '../events/registry';
+import { eventFixedLang, getEventById, getEventGame } from '../events/registry';
 import { fromPrismaGameType, fromPrismaRoomStatus, toPrismaGameType } from './mappers';
 
 export class RoomError extends Error {
@@ -42,7 +42,7 @@ function toSummary(room: RoomWithMembers, connectedUserIds: Set<string>): RoomSu
     controllerId: roomControllerId(room.members, gameType, room.displayMode),
     starterId: roomStarterId(room.members),
     hostPlays: roomHostPlays(gameType, room.displayMode),
-    event: eventSummary(room.eventId),
+    event: eventSummary(room.eventId, gameType),
     members: room.members.map((member) => ({
       userId: member.userId,
       displayName: member.user.fullName,
@@ -62,18 +62,24 @@ function toSummary(room: RoomWithMembers, connectedUserIds: Set<string>): RoomSu
 // its name, the language its screens are shown in, and how many players it
 // takes. Null for an ordinary room -- and for a room whose event has since
 // been removed, which then plays under the ordinary rules.
-function eventSummary(eventId: string | null): RoomSummary['event'] {
+function eventSummary(eventId: string | null, gameType: GameType): RoomSummary['event'] {
   const event = getEventById(eventId);
   if (!event) return null;
-  return { id: event.id, title: event.title, lang: event.lang, maxPlayers: event.maxPlayers };
+  return {
+    id: event.id,
+    title: event.title,
+    lang: event.lang,
+    maxPlayers: roomPlayerLimits(gameType, eventId).max,
+  };
 }
 
 // A room's player limits: the game's, except that an event room takes as many
-// players as its event allows.
+// players as its event allows for that game (and, where the event says so, a
+// different minimum).
 export function roomPlayerLimits(gameType: GameType, eventId: string | null): { min: number; max: number } {
   const limits = GAME_PLAYER_LIMITS[gameType];
-  const event = getEventById(eventId);
-  return event ? { min: limits.min, max: event.maxPlayers } : limits;
+  const game = getEventGame(eventId, gameType);
+  return game ? { min: game.minPlayers ?? limits.min, max: game.maxPlayers } : limits;
 }
 
 // Who is actually at the table, and who runs the room.
@@ -442,10 +448,10 @@ export async function getRoomGameType(code: string): Promise<GameType> {
 }
 
 // The language a private event's room is played in, or null for an ordinary
-// room.
+// room, or an event whose players each pick their own.
 export async function getRoomEventLang(code: string): Promise<'en' | 'ar' | null> {
   const room = await prisma.room.findUnique({ where: { code }, select: { eventId: true } });
-  return getEventById(room?.eventId)?.lang ?? null;
+  return eventFixedLang(getEventById(room?.eventId));
 }
 
 export async function isRoomMember(code: string, userId: string): Promise<boolean> {

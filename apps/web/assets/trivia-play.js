@@ -55,8 +55,11 @@
   function isSndName(name) {
     return SND_NAMES.has(String(name || '').trim().toLowerCase());
   }
-  function categoryLabel(name) {
-    return LANG_ATTR() === 'ar' && CATEGORY_LABELS_AR[name] ? CATEGORY_LABELS_AR[name] : name;
+  // nameAr: a category that carries its own Arabic name (a private event's
+  // question set) rather than one of the bank's, translated above.
+  function categoryLabel(name, nameAr) {
+    if (LANG_ATTR() !== 'ar') return name;
+    return nameAr || CATEGORY_LABELS_AR[name] || name;
   }
   // Always the white variant -- see the note in trivia-play.html's CSS: the
   // supplied dark variant erases the wordmark, which sits on a dark box baked
@@ -437,7 +440,7 @@
     // with Latin letters throughout, and they double as the shortcut a player
     // would call out loud.
     const KEYS = ['A', 'B', 'C', 'D', 'E', 'F'];
-    const meta = [categoryLabel(category), difficultyLabel].filter(Boolean).join(' · ');
+    const meta = [categoryLabel(category, d.currentQuestion.categoryAr), difficultyLabel].filter(Boolean).join(' · ');
     box.innerHTML = `
       <div class="tv-stage">
         <div class="tv-qhead">
@@ -539,7 +542,7 @@
     const badge = !mine ? '—' : mine.correct ? '✓' : '✕';
     const meta = [
       lang === 'ar' ? `السؤال ${d.roundIndex + 1} من ${d.totalRounds}` : `Question ${d.roundIndex + 1} of ${d.totalRounds}`,
-      q && q.category ? categoryLabel(q.category) : null,
+      q && q.category ? categoryLabel(q.category, q.categoryAr) : null,
     ].filter(Boolean).join(' · ');
 
     box.innerHTML = `

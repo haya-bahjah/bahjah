@@ -1,10 +1,11 @@
 import { Router } from 'express';
+import { GAME_PLAYER_LIMITS } from '@bahjah/shared';
 import { signGuestToken, verifyAuthToken } from '../auth/jwt';
 import { createGuestUser, getUserById } from '../auth/service';
 import { createRoomRateLimit } from '../../middleware/rateLimit';
 import { getConnectedUserIds } from '../rooms/presence';
 import { createRoom, getRoomSummary, RoomError } from '../rooms/service';
-import { getEventByLinkKey } from './registry';
+import { eventFixedLang, getEventByLinkKey } from './registry';
 
 export const eventsRouter = Router();
 
@@ -16,10 +17,27 @@ eventsRouter.get('/:linkKey', (req, res) => {
     res.status(404).json({ error: { code: 'EVENT_NOT_FOUND', message: 'This event link is not active.' } });
     return;
   }
-  res.json({ event: { title: event.title, lang: event.lang, gameType: event.gameType, maxPlayers: event.maxPlayers } });
+  // gameType and maxPlayers describe the event's first game, for pages
+  // written when an event had only one (saudi-home-lobby.html).
+  const [first] = event.games;
+  res.json({
+    event: {
+      title: event.title,
+      lang: event.lang,
+      gameType: first.gameType,
+      maxPlayers: first.maxPlayers,
+      games: event.games.map((g) => ({
+        gameType: g.gameType,
+        minPlayers: g.minPlayers ?? GAME_PLAYER_LIMITS[g.gameType].min,
+        maxPlayers: g.maxPlayers,
+      })),
+    },
+  });
 });
 
-// Opens a new room for the event. No account needed and no pass: whoever has
+// Opens a new room for the event, of the game named in the body's gameType --
+// or of its first game when the body names none, as the one-game event page
+// sends it. No account needed and no pass: whoever has
 // the link may host, which is the whole point of handing it out. Someone
 // already signed in hosts as themselves; anyone else gets a guest identity
 // for the room's screen, the same short-lived kind a player gets by scanning
@@ -31,6 +49,12 @@ eventsRouter.post('/:linkKey/rooms', createRoomRateLimit, async (req, res, next)
   const event = getEventByLinkKey(req.params.linkKey);
   if (!event) {
     res.status(404).json({ error: { code: 'EVENT_NOT_FOUND', message: 'This event link is not active.' } });
+    return;
+  }
+  const asked = typeof req.body?.gameType === 'string' ? req.body.gameType : null;
+  const game = asked ? event.games.find((g) => g.gameType === asked) : event.games[0];
+  if (!game) {
+    res.status(400).json({ error: { code: 'GAME_NOT_IN_EVENT', message: 'This event does not offer that game.' } });
     return;
   }
   try {
@@ -50,12 +74,12 @@ eventsRouter.post('/:linkKey/rooms', createRoomRateLimit, async (req, res, next)
     if (!hostId) {
       // The host is the room's screen, not a player, so this name is only
       // ever seen in the lobby's "hosted by" line.
-      const user = await createGuestUser(event.title[event.lang], null);
+      const user = await createGuestUser(event.title[eventFixedLang(event) ?? 'en'], null);
       hostId = user.id;
       guest = { token: signGuestToken(user.id), user };
     }
 
-    const room = await createRoom(hostId, event.gameType, 'tv', event.id);
+    const room = await createRoom(hostId, game.gameType, 'tv', event.id);
     const summary = await getRoomSummary(room.code, await getConnectedUserIds(room.code));
     res.status(201).json({ room: summary, ...(guest ? { token: guest.token, user: guest.user } : {}) });
   } catch (err) {
