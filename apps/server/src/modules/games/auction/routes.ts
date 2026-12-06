@@ -4,7 +4,7 @@ import { requireAuth } from '../../auth/middleware';
 import { isRoomMember, RoomError } from '../../rooms/service';
 import { getAuctionCategoriesSync } from './categoryBank';
 import {
-  defaultAuctionConfig,
+  auctionRoomDefaults,
   getAuctionRoomConfig,
   resolveAuctionPool,
   saveAuctionRoomConfig,
@@ -31,7 +31,7 @@ auctionRouter.get('/rooms/:code/config', requireAuth, async (req, res, next) => 
   const code = req.params.code.toUpperCase();
   try {
     const room = await loadRoomForConfig(code, req.userId!);
-    const config = (await getAuctionRoomConfig(code)) ?? defaultAuctionConfig();
+    const config = (await getAuctionRoomConfig(code)) ?? (await auctionRoomDefaults(code)).config;
     res.json({ config, poolSize: resolveAuctionPool(config).length, isHost: room.hostId === req.userId });
   } catch (err) {
     if (err instanceof RoomError) {
