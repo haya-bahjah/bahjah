@@ -67,6 +67,11 @@ export interface GameEvent {
   // game when more than one is open. Its games each set their own
   // EventGame.roomCode, starting with this one.
   roomCode?: string;
+  // Keep a leaderboard across the event's games (events/leaderboard.ts):
+  // every finished game is recorded, and bahjah.com/<linkKey>/leaderboard
+  // ranks the players. Only games from `since` on are shown (rehearsals stay
+  // on record, out of sight; ?all=1 on the page shows them too).
+  leaderboard?: { since?: string };
   // The language every screen of the event's rooms is shown in, or 'both':
   // the page opens in the visitor's language and every player can switch on
   // their own phone, as in an ordinary room.
@@ -103,6 +108,8 @@ const EVENTS: GameEvent[] = [
     logo: { src: '/assets/logos/almuhaidib-logo.png', srcLight: '/assets/logos/almuhaidib-logo-ink.png' },
     lang: 'both',
     roomCode: 'MHDB',
+    // From midnight in Riyadh on the event's day.
+    leaderboard: { since: '2027-01-14T00:00:00+03:00' },
   },
 ];
 

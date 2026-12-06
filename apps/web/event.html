@@ -81,6 +81,9 @@
     .host-card-cta{ width:100%; }
   }
 
+  .ev-lb-link{ display:inline-flex; align-items:center; gap:6px; margin-top:14px; font-weight:800; font-size:15px; color:var(--text-secondary); text-decoration:none; }
+  .ev-lb-link:hover{ color:var(--text-primary); text-decoration:underline; }
+  .ev-lb-link[hidden]{ display:none; }
   .ev-note{ margin:24px auto 0; max-width:520px; text-align:center; font-size:15px; font-weight:700; color:var(--text-secondary); }
   .ev-note[data-tone="error"]{ color:var(--hot-pink, #ff3ea5); }
 
@@ -118,6 +121,7 @@
       <section aria-labelledby="ev-games-title">
         <h2 class="ev-col-title" id="ev-games-title"></h2>
         <div class="host-grid" id="ev-games"></div>
+        <a class="ev-lb-link" id="ev-lb-link" href="#" hidden></a>
       </section>
     </div>
     <p class="ev-note" id="ev-note" data-tone="wait">…</p>
@@ -159,6 +163,7 @@
       starting: 'جارٍ تجهيز الغرفة…',
       howTitle: 'طريقة الانضمام',
       gamesTitle: 'اختاروا لعبة',
+      leaderboard: 'لوحة الصدارة ←',
       steps: (code) => [
         ['يختار المضيف لعبة', 'يضغط المضيف «ابدأ اللعبة» على إحدى الألعاب، فتظهر على الشاشة الكبيرة.'],
         ['امسحوا الرمز أو اكتبوه', code
@@ -175,6 +180,7 @@
       starting: 'Setting up the room…',
       howTitle: 'How to join',
       gamesTitle: 'Pick a game',
+      leaderboard: 'See the leaderboard →',
       steps: (code) => [
         ['The host picks a game', 'The host presses Start the game on one of the games, and it opens on the big screen.'],
         ['Scan or type the code', code
@@ -246,6 +252,11 @@
     }
     document.getElementById('ev-sub').textContent = c.sub;
     document.getElementById('ev-games-title').textContent = c.gamesTitle;
+    // An event that keeps a leaderboard links to it (bahjah.com/<key>/leaderboard).
+    const lbLink = document.getElementById('ev-lb-link');
+    lbLink.hidden = !event.leaderboard;
+    lbLink.textContent = c.leaderboard;
+    lbLink.href = location.pathname.replace(/\/$/, '') + '/leaderboard';
 
     const grid = document.getElementById('ev-games');
     grid.innerHTML = '';
