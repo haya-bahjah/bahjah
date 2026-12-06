@@ -5,6 +5,7 @@ import { GameActionError, type GameEngine, type GameEngineContext, type GameEngi
 import {
   clearTriviaRoomConfig,
   defaultTriviaConfig,
+  getEventTriviaBank,
   getRecentQuestionIds,
   getTriviaRoomConfig,
   recordRecentQuestionIds,
@@ -35,6 +36,7 @@ const MAX_STREAK_BONUS = 50;
 interface TriviaPublicQuestion {
   id: string;
   category: string;
+  categoryAr?: string;
   difficulty?: TriviaDifficulty;
   prompt: string;
   promptAr?: string;
@@ -122,6 +124,7 @@ function toPublicQuestion(question: TriviaQuestion): TriviaPublicQuestion {
   return {
     id: question.id,
     category: question.category,
+    categoryAr: question.categoryAr,
     difficulty: question.difficulty,
     prompt: question.prompt,
     promptAr: question.promptAr,
@@ -220,6 +223,18 @@ export function pickQuestions(pool: TriviaQuestion[], count: number, recentIds: 
   shareOut((i) => ordered[i].length);
 
   return shuffle(ordered.flatMap((list, i) => list.slice(0, quotas[i])));
+}
+
+// The same question with its four choices in a new order, Arabic kept in
+// step with English, and correctIndex following the right answer.
+export function shuffleChoices(question: TriviaQuestion): TriviaQuestion {
+  const order = shuffle(question.choices.map((_, i) => i));
+  return {
+    ...question,
+    choices: order.map((i) => question.choices[i]),
+    choicesAr: question.choicesAr ? order.map((i) => question.choicesAr![i]) : undefined,
+    correctIndex: order.indexOf(question.correctIndex),
+  };
 }
 
 function clamp01(n: number): number {
@@ -357,7 +372,11 @@ export const triviaEngine: GameEngine<TriviaData, TriviaAnswerAction> = {
     const room = await prisma.room.findUnique({ where: { code }, select: { hostId: true } });
     const hostId = room?.hostId ?? null;
     const recentIds = hostId ? await getRecentQuestionIds(hostId) : [];
-    const questions = pickQuestions(pool, TOTAL_ROUNDS, recentIds);
+    const picked = pickQuestions(pool, TOTAL_ROUNDS, recentIds);
+    // An event's own questions are written with the answer wherever the
+    // author put it (mostly first), so their choices are reshuffled for every
+    // game. The bank's are already varied and keep their order.
+    const questions = (await getEventTriviaBank(code)) ? picked.map(shuffleChoices) : picked;
     if (hostId) {
       await recordRecentQuestionIds(hostId, questions.map((q) => q.id));
     }

@@ -76,6 +76,11 @@
   .tvl-bidders{ display:flex; flex-wrap:wrap; gap:14px 12px; }
   .tvl-bidder{ display:flex; flex-direction:column; align-items:center; gap:6px; font-size:14px; font-weight:700; width:62px; text-align:center; }
   .tvl-bidder span:last-child{ max-width:70px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  /* Past the game's usual ten (a private event's room takes up to 25), the
+     paddles shrink so the settings and the start button stay on screen. */
+  .tvl-bidders.is-crowded{ gap:8px 6px; }
+  .tvl-bidders.is-crowded .tvl-bidder{ width:50px; font-size:11px; gap:3px; }
+  .tvl-bidders.is-crowded .tvl-bidder span:last-child{ max-width:54px; }
   .tvl-cfg{ display:grid; grid-template-columns:1fr 1.25fr 1.4fr; gap:12px; }
   .tvl-cfg .auc-seg button{ min-height:38px; font-size:14px; white-space:nowrap; padding:0 4px; }
   .tvl-cfg .auc-label{ white-space:nowrap; letter-spacing:.08em; }
@@ -347,7 +352,9 @@ function paintLobby(){
   document.querySelector('meta[name="theme-color"]').content = host ? (tv ? '#1D1A1B' : '#F2E4CF') : '#5C1517';
 
   const meId = lobby.me && lobby.me.id;
-  const countText = `${U.num(players.length)} / ${U.num(10)}`;
+  // The game's ceiling (GAME_PLAYER_LIMITS.auction), or a private event's own.
+  const maxPlayers = (room.event && room.event.maxPlayers) || 10;
+  const countText = `${U.num(players.length)} / ${U.num(maxPlayers)}`;
   document.getElementById('phone-count').textContent = countText;
   document.querySelectorAll('[data-player-count]').forEach((el) => { el.textContent = countText; });
   document.querySelectorAll('[data-short-link]').forEach((el) => { el.textContent = `${location.host}/j/${room.code}`.replace(/^www\./, ''); });
@@ -363,7 +370,7 @@ function paintLobby(){
     ${mine ? U.paddle(mine.displayName, seat(meId), { isMe: true, handle: true, size: 150, cls: 'is-big' }) : ''}
     <div class="auc-lobby-others">
       ${others.map((p) => U.paddle(p.displayName, seat(p.userId), { size: 52, cls: `${pop(p.userId)} ${p.connected ? '' : 'is-offline'}`, colour: [['var(--auc-cream)', 'var(--auc-ink)'], ['var(--auc-orange)', 'var(--auc-cream)'], ['var(--auc-brick)', 'var(--auc-cream)']][seat(p.userId) % 3] })).join('')}
-      ${players.length < 10 ? U.paddle('', 0, { size: 40, cls: 'is-empty', colour: ['none', 'var(--auc-cream)'] }) : ''}
+      ${players.length < maxPlayers ? U.paddle('', 0, { size: 40, cls: 'is-empty', colour: ['none', 'var(--auc-cream)'] }) : ''}
     </div>`;
   // "أنت معنا / يا سارة." reads with يا before the name.
   document.getElementById('in-name-pre').textContent = lang === 'ar' ? 'يا ' : '';
@@ -376,8 +383,11 @@ function paintLobby(){
   });
   // The design's row: mustard, orange, brick, oxblood, ink, in seat order.
   const tvColours = [['var(--auc-paddle)', 'var(--auc-ink)'], ['var(--auc-orange)', 'var(--auc-ink)'], ['var(--auc-brick)', 'var(--auc-cream)'], ['var(--auc-oxblood)', 'var(--auc-cream)'], ['var(--auc-ink)', 'var(--auc-cream)']];
-  const bidders = players.map((p) => `<div class="tvl-bidder">${U.paddle(p.displayName, seat(p.userId), { size: 62, cls: `${pop(p.userId)} ${p.connected ? '' : 'is-offline'}`, colour: tvColours[seat(p.userId) % tvColours.length] })}<span>${U.esc(p.displayName)}</span></div>`);
-  if (players.length < 10) bidders.push(`<div class="tvl-bidder">${U.paddle('', 0, { size: 62, cls: 'is-empty', colour: ['none', 'var(--auc-ink)'] })}<span></span></div>`);
+  const crowded = players.length >= 10;
+  const paddleSize = crowded ? 38 : 62;
+  const bidders = players.map((p) => `<div class="tvl-bidder">${U.paddle(p.displayName, seat(p.userId), { size: paddleSize, cls: `${pop(p.userId)} ${p.connected ? '' : 'is-offline'}`, colour: tvColours[seat(p.userId) % tvColours.length] })}<span>${U.esc(p.displayName)}</span></div>`);
+  if (players.length < maxPlayers) bidders.push(`<div class="tvl-bidder">${U.paddle('', 0, { size: paddleSize, cls: 'is-empty', colour: ['none', 'var(--auc-ink)'] })}<span></span></div>`);
+  document.getElementById('tv-bidders').classList.toggle('is-crowded', crowded);
   document.getElementById('tv-bidders').innerHTML = bidders.join('');
 
   players.forEach((p) => seen.add(p.userId));

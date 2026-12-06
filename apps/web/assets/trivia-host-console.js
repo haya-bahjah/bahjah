@@ -218,7 +218,7 @@
         </div>
         <div class="tv-qhead-r">
           ${d.currentQuestion && d.currentQuestion.category
-            ? `<span class="tv-qmeta">${d.currentQuestion.category}</span>`
+            ? `<span class="tv-qmeta">${lang === 'ar' && d.currentQuestion.categoryAr ? d.currentQuestion.categoryAr : d.currentQuestion.category}</span>`
             : ''}
           ${rightHtml || ''}
         </div>
