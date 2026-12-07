@@ -795,7 +795,6 @@ html.flow .foot .url{font-size:13px}
   function show() {
     fitStage();
     $('stage').classList.add('ready');
-    root.style.visibility = '';
   }
 
   // Fonts first, so the entrance never plays in one font and lands in another.
@@ -829,6 +828,11 @@ html.flow .foot .url{font-size:13px}
       if (changed) render('diff');
     }).catch(() => {});
   }, REFRESH_MS);
+
+  // prefs-boot.js hides the page for Arabic visitors until it is translated.
+  // The stage stays hidden by its own CSS until the data and fonts are in
+  // (.stage.ready), so the page can show itself now.
+  document.documentElement.style.visibility = '';
 })();
 </script>
 </body>
