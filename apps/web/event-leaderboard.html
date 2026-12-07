@@ -38,7 +38,6 @@
   --lb-gold:#E3CB5B;   /* 1st  */
   --lb-cyan:#6CC3D1;   /* 2nd  */
   --lb-lilac:#A994E6;  /* 3rd  */
-  --lb-pink:#EC7AB4;   /* live */
   /* Avatar tiles: the design system's full-strength palette, dark initial on top. */
   --av-0:#7C3AED; --av-1:#FF2DA6; --av-2:#22D3EE; --av-3:#39FF88; --av-4:#FFE600; --av-5:#2563EB;
   --av-ink:#0B0B14;
@@ -59,7 +58,6 @@
   --lb-gold:#8A6D00;
   --lb-cyan:#0E7F96;
   --lb-lilac:#6D28D9;
-  --lb-pink:#D6187F;
   color-scheme:light;
 }
 /* Arabic: Tektur and Silkscreen carry no Arabic glyphs, so every role uses Readex Pro.
@@ -117,9 +115,6 @@ body{-webkit-font-smoothing:antialiased}
 [data-theme="light"] .event-logo .ev-logo--light{display:block}
 .event-logo span{font-family:var(--font-display);font-weight:700;font-size:22px;white-space:nowrap}
 .status{display:flex;align-items:center;gap:14px;font-size:18px;color:var(--lb-sec)}
-.live-dot{width:10px;height:10px;border-radius:50%;background:var(--lb-pink)}
-.badge{font-family:var(--font-pixel);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--lb-pink);border:1px solid var(--lb-pink);border-radius:4px;padding:3px 8px;white-space:nowrap}
-html[dir="rtl"] .badge{letter-spacing:0;font-size:13px}
 /* Small theme and language toggles beside LIVE. */
 .toggles{display:flex;align-items:center;gap:8px;margin-inline-start:10px}
 .tog{display:flex;align-items:center;height:32px;border:1px solid var(--lb-strong);border-radius:999px;background:none;color:var(--lb-sec);font:500 14px var(--font-body);padding:0;cursor:pointer}
@@ -200,7 +195,12 @@ html[dir="rtl"] .row .name,html[dir="rtl"] .trow .n{text-align:right}
 .progress div{height:3px;background:var(--game)}
 
 .foot{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:20px;border-top:1px solid var(--lb-line);font-size:17px;color:var(--lb-sec)}
-.foot .url{font-size:16px}
+.foot .social-icons{display:flex;align-items:center;gap:20px}
+.foot .social-icon{display:inline-flex;width:22px;height:22px;color:var(--lb-sec);transition:color .15s ease}
+.foot .social-icon:hover{color:var(--lb-text)}
+.foot .social-icon svg{width:100%;height:100%}
+/* Each brand mark fills its 24x24 box differently; these even them out (as site-chrome.css does). */
+.foot .icon-x{transform:scale(1.05)} .foot .icon-tiktok{transform:scale(1.13)} .foot .icon-instagram{transform:scale(1.08)} .foot .icon-snapchat{transform:scale(.92)}
 
 /* ---------- Phones and portrait screens: the same design in one scrolling column ---------- */
 html.flow .stage{position:static;width:auto;height:auto;min-height:100vh;transform:none !important;padding:20px 18px 28px;gap:26px}
@@ -239,8 +239,9 @@ html.flow .card-played{font-size:13px}
 html.flow .trow{padding:7px 10px;margin:0 -10px}
 html.flow .trow .n{font-size:16px}
 html.flow .trow .p{font-size:18px}
-html.flow .foot{flex-direction:column;align-items:flex-start;gap:6px;font-size:13px}
-html.flow .foot .url{font-size:13px}
+html.flow .foot{gap:12px;font-size:13px}
+html.flow .foot .social-icons{gap:16px}
+html.flow .foot .social-icon{width:20px;height:20px}
 </style>
 </head>
 <body>
@@ -251,9 +252,7 @@ html.flow .foot .url{font-size:13px}
       <span class="rule" aria-hidden="true"></span>
       <a class="event-logo" id="event-logo" href="#"></a>
     </div>
-    <div class="status">
-      <span class="live-dot lb-pulse" aria-hidden="true"></span>
-      <span class="badge" id="live"></span>
+    <div class="status" id="status">
       <span id="updated"></span>
       <span class="toggles">
         <button type="button" class="tog theme" id="theme-btn"></button>
@@ -291,8 +290,13 @@ html.flow .foot .url{font-size:13px}
   </div>
 
   <footer class="foot">
-    <span id="rule"></span>
-    <span class="url" dir="ltr" id="url"></span>
+    <span id="copy"></span>
+    <div class="social-icons">
+      <a class="social-icon" aria-label="X" href="https://x.com/playbahjah?s=11&amp;t=Dk0ESIiNrkNccTDbnlo2gg" target="_blank" rel="noopener noreferrer"><svg class="icon-x" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+      <a class="social-icon" aria-label="TikTok" href="https://www.tiktok.com/@play.bahjah?_r=1&amp;_t=ZS-98BjoxVTPzs" target="_blank" rel="noopener noreferrer"><svg class="icon-tiktok" viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 5.82s.51.5 0 0A4.278 4.278 0 0 1 15.54 3h-3.09v12.4a2.592 2.592 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6c0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64c0 3.33 2.76 5.7 5.69 5.7c3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48z"/></svg></a>
+      <a class="social-icon" aria-label="Instagram" href="https://www.instagram.com/play.bahjah?igsh=MTBkYzN1YWFuZjMwag==" target="_blank" rel="noopener noreferrer"><svg class="icon-instagram" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg></a>
+      <a class="social-icon" aria-label="Snapchat" href="https://snapchat.com/t/HbxqO8hj" target="_blank" rel="noopener noreferrer"><svg class="icon-snapchat" viewBox="0 0 24 24" fill="currentColor"><path d="M12.206.793c.99 0 4.347.276 5.93 3.821.529 1.193.403 3.219.299 4.847l-.003.06c-.012.18-.022.345-.03.51.075.045.203.09.401.09.3-.016.659-.12 1.033-.301.165-.088.344-.104.464-.104.182 0 .359.029.509.09.45.149.734.479.734.838.015.449-.35.839-1.113 1.168-.089.029-.209.075-.344.119-.45.135-1.213.36-1.416.809-.09.224-.061.524.12.868l.015.015c.06.15 1.526 3.475 4.791 4.014.255.044.435.27.42.509 0 .075-.015.135-.03.195-.24.569-1.302.988-3.246 1.271-.059.089-.12.375-.164.57-.029.179-.074.36-.134.553-.076.271-.27.405-.494.405h-.03c-.135 0-.313-.031-.523-.074-.36-.075-.809-.164-1.402-.164-.329 0-.673.03-1.017.089-.672.104-1.239.464-1.898.884-.988.626-2.041 1.276-3.437 1.276-1.398 0-2.451-.65-3.439-1.276-.659-.42-1.226-.78-1.898-.884-.344-.059-.688-.089-1.017-.089-.593 0-1.042.089-1.402.164-.21.043-.388.074-.523.074h-.03c-.224 0-.418-.134-.494-.405-.06-.193-.105-.374-.134-.553-.044-.195-.105-.481-.164-.57-1.944-.283-3.006-.702-3.246-1.271-.015-.06-.03-.12-.03-.195-.015-.239.165-.465.42-.509 3.265-.539 4.731-3.864 4.791-4.014l.015-.015c.181-.344.21-.644.12-.868-.203-.449-.966-.674-1.416-.809-.135-.044-.255-.09-.344-.119-.763-.329-1.128-.719-1.113-1.168 0-.359.284-.689.734-.838.15-.061.327-.09.509-.09.12 0 .299.016.464.104.374.181.733.285 1.033.301.198 0 .326-.045.401-.09-.008-.165-.018-.33-.03-.51l-.003-.06c-.104-1.628-.23-3.654.299-4.847C7.844 1.069 11.201.793 12.206.793z"/></svg></a>
+    </div>
   </footer>
 </div>
 
@@ -316,29 +320,29 @@ html.flow .foot .url{font-size:13px}
 
   const COPY = {
     en: {
-      live: 'Live', updated: (t) => `Updated ${t}`,
-      kicker: (title, g, p) => (g ? `${title} · ${g} game${s_(g)} · ${p} player${s_(p)}` : title),
+      updated: (t) => `Last updated: ${t}`,
+      kicker: (g, p) => (g ? `${g} game${s_(g)} · ${p} player${s_(p)}` : ''),
       title: 'Leaderboard.', podium: 'Podium', leader: 'Leader',
       place: ['1st', '2nd', '3rd'], unit: (n) => (n === 1 ? 'pt' : 'pts'),
       chase: 'The chase',
       gap: (n) => (n === 0 ? '4th is level on points with 3rd' : `4th is ${n} pt${s_(n)} off the podium`),
       games: 'Game champions', rounds: (n) => (n ? `${n} round${s_(n)} played` : 'Not played yet'), open: 'Open seat',
-      rule: 'Every game: 1st gets 3 pts, 2nd gets 2, 3rd gets 1. Updates after every game.',
+      copy: '© 2026 Bahjah. All rights reserved.',
       empty: 'No results yet. The board fills in as each game wraps up.',
       dead: 'This link is not active.',
       chaseUnit: false,
       theme: (t) => (t === 'dark' ? 'Switch to day mode' : 'Switch to night mode'),
     },
     ar: {
-      live: 'مباشر', updated: (t) => `آخر تحديث ${t}`,
-      kicker: (title, g, p) => (g ? `${title} · ${num(g)} ${many(g, 'لعبة', 'ألعاب')} · ${num(p)} لاعب` : title),
+      updated: (t) => `آخر تحديث: ${t}`,
+      kicker: (g, p) => (g ? `${num(g)} ${many(g, 'لعبة', 'ألعاب')} · ${num(p)} لاعب` : ''),
       title: 'لوحة الصدارة', podium: 'المنصّة', leader: 'المتصدّر',
       place: ['الأول', 'الثاني', 'الثالث'], unit: (n) => many(n, 'نقطة', 'نقاط'),
       chase: 'سباق المراكز',
       gap: (n) => (n === 0 ? 'الرابع يعادل الثالث بالنقاط'
         : `${n === 1 ? 'نقطة واحدة' : n === 2 ? 'نقطتان' : `${num(n)} ${many(n, 'نقطة', 'نقاط')}`} تفصل الرابع عن المنصّة`),
       games: 'أبطال الألعاب', rounds: (n) => (n ? `${num(n)} ${many(n, 'جولة', 'جولات')}` : 'لم تُلعب بعد'), open: 'مقعد شاغر',
-      rule: 'في كل لعبة: الأول ٣ نقاط، الثاني نقطتان، الثالث نقطة. تتحدّث اللوحة بعد كل لعبة.',
+      copy: '© ٢٠٢٦ بهجة. جميع الحقوق محفوظة.',
       empty: 'لا نتائج بعد. تمتلئ اللوحة مع انتهاء كل لعبة.',
       dead: 'هذا الرابط غير مفعّل.',
       chaseUnit: true,   // Arabic chase rows read "٧ نقاط"
@@ -445,14 +449,12 @@ html.flow .foot .url{font-size:13px}
         const img = el('img', cls); img.src = data.event.logo[k] || data.event.logo.src; img.alt = data.event.title[l]; logo.appendChild(img);
       });
     } else logo.appendChild(el('span', '', data.event.title[l]));
-    $('live').textContent = c.live;
     $('updated').textContent = lb.updatedAt ? c.updated(fmtTime(lb.updatedAt)) : '';
-    $('kicker').textContent = c.kicker(data.event.title[l], lb.gamesPlayed, lb.players);
+    $('kicker').textContent = c.kicker(lb.gamesPlayed, lb.players);
     $('title').textContent = c.title;
     $('chase-title').textContent = c.chase;
     $('games-title').textContent = c.games;
-    $('rule').textContent = c.rule;
-    $('url').textContent = `bahjah.com/${eventPath}/leaderboard`;
+    $('copy').textContent = c.copy;
     $('podium').setAttribute('aria-label', c.podium);
     drawToggles();
   }
@@ -811,10 +813,11 @@ html.flow .foot .url{font-size:13px}
     .catch(() => {
       const c = COPY[pageLang()];
       $('title').textContent = c.title;
+      $('copy').textContent = c.copy;
       $('podium').style.display = 'flex';
       $('podium').replaceChildren(el('p', 'empty-note', c.dead));
       $('right').hidden = true;
-      $('live').closest('.status').hidden = true;
+      document.querySelector('.status').hidden = true;
       show();
     });
 
