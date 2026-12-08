@@ -139,7 +139,7 @@ h2{margin:0;font-family:var(--font-display);font-weight:700;font-size:32px}
 .step .name{margin:0;font-family:var(--font-display);font-weight:700;font-size:26px;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .step.pos1 .name{font-size:34px}
 .step .avatar{width:var(--av);height:var(--av);font-size:calc(var(--av) * .34)}
-.block{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;height:var(--h);padding-top:32px;background:var(--lb-raised);border-top:4px solid var(--accent);border-radius:12px 12px 0 0}
+.block{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;height:calc(var(--h) * var(--hs, 1));padding-top:32px;background:var(--lb-raised);border-top:4px solid var(--accent);border-radius:12px 12px 0 0}
 .block .pts{font-family:var(--font-display);font-weight:800;line-height:1;font-size:var(--fs);font-variant-numeric:tabular-nums}
 .block .label{font-size:18px;color:var(--lb-sec);text-align:center}
 [data-place="1"]{--accent:var(--lb-gold)} [data-place="2"]{--accent:var(--lb-cyan)} [data-place="3"]{--accent:var(--lb-lilac)}
@@ -740,13 +740,22 @@ html.flow .foot .social-icon{width:20px;height:20px}
     lastRanked = ranked;
   }
 
+  // Fills the whole window, whatever its shape. The design is drawn at
+  // 1920x1080 and scaled so that box fits; the stage then stretches on its
+  // long side to the window's edges (a 16:10 laptop gets a taller stage, an
+  // ultrawide a wider one) instead of leaving empty bands. The podium grows
+  // with the extra height (--hs) so the extra space is filled, not left empty.
   function fitStage() {
     const st = $('stage');
-    if (isFlow()) { st.style.transform = ''; st.style.left = ''; st.style.top = ''; return; }
+    if (isFlow()) { st.style.cssText = ''; return; }
     const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    const w = innerWidth / s; const h = innerHeight / s;
+    st.style.width = w + 'px';
+    st.style.height = h + 'px';
+    st.style.left = '0px';
+    st.style.top = '0px';
     st.style.transform = `scale(${s})`;
-    st.style.left = (innerWidth - 1920 * s) / 2 + 'px';
-    st.style.top = (innerHeight - 1080 * s) / 2 + 'px';
+    st.style.setProperty('--hs', String(Math.min(h / 1080, 1.35)));
   }
 
   // ---------- Toggles ----------
