@@ -39,6 +39,15 @@
   @keyframes rise{ to{ opacity:1; transform:none; } }
   @media (prefers-reduced-motion:reduce){ .reveal{ opacity:1; transform:none; animation:none; } }
 
+  /* The page fills the window: the footer sits at the very bottom and the
+     content is centred in the space between, never scrolling on a laptop or
+     TV. fitArt() below grows the game pictures into whatever height is spare. */
+  @media (min-width:861px){
+    body.bh-ds{ min-height:100vh; display:flex; flex-direction:column; }
+    html.ev-measuring body.bh-ds{ min-height:0; }
+    body.bh-ds > main{ flex:1; display:flex; flex-direction:column; }
+    .hero{ flex:1; display:flex; flex-direction:column; justify-content:center; }
+  }
   .hero{ position:relative; padding-block:28px 36px; }
   .hero-text{ max-width:680px; margin-inline:auto; text-align:center; }
   .hero h1{ font-size:clamp(28px,5vw,40px); }
@@ -54,7 +63,8 @@
   /* The games on top, three across, and the three steps to join below them,
      so a host sees everything on one screen without scrolling. Phones stack
      both as one column. */
-  .ev-layout{ display:grid; grid-template-columns:minmax(0,1fr); gap:32px; margin-top:28px; }
+  /* Capped in width so the boxes stay closer to square than wide and flat. */
+  .ev-layout{ display:grid; grid-template-columns:minmax(0,1fr); gap:32px; margin-top:28px; width:100%; max-width:1000px; margin-inline:auto; }
   .ev-col-title{ font-size:22px; margin-bottom:14px; }
   /* "Pick a game" with the leaderboard link on the far side of the same line. */
   .ev-col-head{ display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap; }
@@ -71,9 +81,9 @@
   /* The home page's "Host a Game" cards, laid on their side and stacked. */
   .host-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
   .host-card{ position:relative; background:var(--surface-card); border:1px solid var(--border-subtle); border-radius:var(--radius-md); overflow:hidden; display:flex; flex-direction:column; text-align:start; }
-  .host-card-art{ flex:none; width:100%; height:clamp(110px, 17vh, 170px); display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .host-card-art{ flex:none; width:100%; height:var(--art-h, 150px); display:flex; align-items:center; justify-content:center; overflow:hidden; }
   .host-card-art img{ width:100%; height:100%; object-fit:contain; padding:8px; box-sizing:border-box; }
-  .host-card-body{ flex:1; min-width:0; padding:14px 18px 16px; display:flex; align-items:center; gap:12px; }
+  .host-card-body{ flex:1; min-width:0; padding:14px 18px 16px; display:flex; flex-direction:column; align-items:stretch; gap:12px; }
   .host-card-name{ flex:1; min-width:0; font-family:var(--font-display); font-weight:800; font-size:19px; }
   .host-card-cta{ flex:none; white-space:nowrap; }
   .host-card-cta[disabled]{ opacity:.6; cursor:wait; }
@@ -83,6 +93,7 @@
     .host-grid,.steps{ grid-template-columns:minmax(0,1fr); gap:12px; }
     .host-card{ flex-direction:row; align-items:stretch; }
     .host-card-art{ width:156px; height:108px; align-self:center; }
+    .host-card-body{ flex-direction:row; align-items:center; }
   }
   @media (max-width:420px){
     .host-card-art{ width:112px; }
@@ -105,7 +116,6 @@
     .ev-layout{ margin-top:16px; gap:18px; }
     .ev-col-title, .ev-col-head .ev-col-title, .ev-lb-link{ margin-bottom:10px; }
     .ev-col-title{ font-size:19px; }
-    .host-card-art{ height:96px; }
     .host-card-body{ padding:10px 16px 12px; }
     .step{ padding:12px 16px; }
     .step .num{ width:30px; height:30px; font-size:14px; }
@@ -327,7 +337,29 @@
     });
 
     document.getElementById('ev-ready').style.display = 'grid';
+    fitArt();
+    // The logo's height is only known once it loads: measure again then.
+    document.querySelectorAll('#ev-title img').forEach((img) => { if (!img.complete) img.addEventListener('load', fitArt, { once: true }); });
   }
+
+  // Grows the game pictures into the height the window has spare, so the
+  // page fills the screen without scrolling: measured at the smallest size,
+  // then given what is left, between ART_MIN and ART_MAX.
+  function fitArt() {
+    const ART_MIN = 96, ART_MAX = 300;
+    const root = document.documentElement;
+    if (innerWidth <= 860) { root.style.removeProperty('--art-h'); return; }
+    // Measure the page at its natural height (the full-height rule off),
+    // with the pictures at their smallest; what the window has beyond that
+    // goes to the pictures.
+    root.classList.add('ev-measuring');
+    root.style.setProperty('--art-h', ART_MIN + 'px');
+    const spare = innerHeight - document.body.getBoundingClientRect().height;
+    root.classList.remove('ev-measuring');
+    root.style.setProperty('--art-h', Math.max(ART_MIN, Math.min(ART_MAX, ART_MIN + spare)) + 'px');
+  }
+  addEventListener('resize', fitArt);
+  if (document.fonts) document.fonts.ready.then(fitArt);
 
   applyLang(pageLang());
 
