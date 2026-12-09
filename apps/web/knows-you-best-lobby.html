@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="assets/design-system/tokens.css">
 <!-- Bump the ?v= token on every edit to assets/kyb-theme.css: phones hold the
      old stylesheet otherwise and the change never shows up. -->
-<link rel="stylesheet" href="assets/kyb-theme.css?v=20261030">
+<link rel="stylesheet" href="assets/kyb-theme.css?v=20261209">
 <link rel="stylesheet" href="assets/lobby-players.css">
 <link rel="stylesheet" href="assets/design-system/arcade.css">
 <!-- The MATCH/TRUTH design tokens. Loaded once here and once on the play
@@ -191,8 +191,13 @@
          other, per the handoff's lobby screen. -->
     <div class="kyb-lobby-head">
       <div class="kyb-lobby-title">
-        <img class="kyb-lobby-mark" src="assets/logos/knows-you-best-logo.png?v=20261209" alt="">
-        <h2 class="kyb-lobby-name lang-fade" data-en="Knows You Best" data-ar="عارفكم">Knows You Best</h2>
+        <!-- Secondary logo lockup: the name between the two profiles. One image
+             per language; kyb-theme.css shows the one matching <html lang>. -->
+        <span class="kyb-lockup" aria-hidden="true">
+          <img class="kyb-lockup__en" src="assets/logos/knows-you-best-secondary-en.png?v=20261209" alt="">
+          <img class="kyb-lockup__ar" src="assets/logos/knows-you-best-secondary-ar.png?v=20261209" alt="">
+        </span>
+        <h2 class="kyb-lobby-name kyb-sr-only lang-fade" data-en="Knows You Best" data-ar="عارفكم">Knows You Best</h2>
         <span class="kyb-lobby-badge lang-fade" data-en="Lobby" data-ar="الردهة">Lobby</span>
       </div>
       <span class="kyb-lobby-count"><span class="player-count"></span></span>
