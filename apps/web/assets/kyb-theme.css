@@ -1547,3 +1547,21 @@ body.kyb.kyb-tv-active > .back-row{ display:none; }
   line-height:1;
 }
 html[dir="rtl"] .kyb .start-btn::after{ transform:scaleX(-1); display:inline-block; }
+
+/* ---------------------------------------------------------------------------
+   Secondary logo lockup — the name between the two profiles, from the brand
+   slides. The art is navy on transparent, so it sits on the brand's light
+   blue tile in both themes (navy would vanish on the ink background). One
+   image per language; <html lang> picks which shows.
+--------------------------------------------------------------------------- */
+.kyb .kyb-lockup{
+  display:inline-flex; align-items:center; height:52px; padding:6px 14px;
+  background:#E4EEFF; border-radius:var(--kyb-r-sm, 10px); box-sizing:border-box;
+}
+.kyb .kyb-lockup img{ display:block; height:100%; width:auto; }
+html[lang="ar"] .kyb .kyb-lockup__en,
+html:not([lang="ar"]) .kyb .kyb-lockup__ar{ display:none; }
+.kyb .kyb-sr-only{
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
+}
