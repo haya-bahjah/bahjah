@@ -42,6 +42,10 @@
      than the old landscape lockup so it carries similar visual weight in
      the hero rather than towering over the headline. */
   .hero-logo{ display:block; width:min(200px,42vw); height:auto; margin-bottom:20px; }
+  /* The secondary lockup is landscape, so it is sized by height and capped
+     by width so the English version still fits a phone. */
+  .kyb .hero-lockup{ height:clamp(72px,12vw,104px); max-width:100%; padding:10px 18px; margin-bottom:20px; }
+  .kyb .hero-lockup img{ max-width:100%; object-fit:contain; }
   .hero h1{ font-size:clamp(34px,5vw,58px); max-width:760px; margin-top:14px; }
   .hero p.sub{ margin-top:20px; font-size:17px; color:var(--text-secondary); max-width:600px; }
   .hero-ctas{ display:flex; align-items:center; gap:16px; margin-top:32px; flex-wrap:wrap; }
@@ -171,7 +175,12 @@
 
 <main>
   <section class="hero wrap">
-    <img class="hero-logo" src="assets/logos/knows-you-best-logo.png?v=20261209" alt="عارفكم — Knows You Best">
+    <!-- Secondary logo lockup (name between the two profiles); kyb-theme.css
+         shows the image matching <html lang>. -->
+    <span class="kyb-lockup hero-lockup" role="img" aria-label="عارفكم — Knows You Best">
+      <img class="kyb-lockup__en" src="assets/logos/knows-you-best-secondary-en.png?v=20261209" alt="">
+      <img class="kyb-lockup__ar" src="assets/logos/knows-you-best-secondary-ar.png?v=20261209" alt="">
+    </span>
     <div class="kicker lang-fade" data-en="Game 3 of 3 — Knows You Best" data-ar="اللعبة ٣ من ٣ — عارفكم">Game 3 of 3 — Knows You Best</div>
     <h1 class="lang-fade" data-en="How well do you know your circle?" data-ar="كم تعرف أصدقاءك حقًا؟" data-en-html="How well do you know your <em>circle</em>?" data-ar-html="كم تعرف <em>أصدقاءك</em> حقًا؟">How well do you know your <em>circle</em>?</h1>
     <p class="sub lang-fade" data-en="A wholesome game about friendship and empathy, not deception or speed. Answer personal prompts, then guess who wrote what — the player who understands the group best wins." data-ar="لعبة دافئة عن الصداقة والتفهّم، لا عن الخداع أو السرعة. أجب عن أسئلة شخصية، ثم خمّن من كتب كل إجابة — من يفهم المجموعة أكثر يفوز.">
