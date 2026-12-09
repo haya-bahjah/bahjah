@@ -5,158 +5,225 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- bahjah.com/play: join a game by typing the code from the big screen,
      for a phone that cannot scan the QR code. Works for any Bahjah game: the
-     code is looked up and the visitor is sent to that game's join page. -->
+     code is looked up and the visitor is sent to that game's join page.
+     Styled as the Bahjah home page (bahjah-landing.html): its header and
+     footer, its hero type and its "invitation ticket" room-code entry. -->
 <script src="/assets/prefs-boot.js"></script>
 <title>Bahjah — Join a game</title>
 <link rel="icon" type="image/png" href="/assets/favicon/favicon-32.png">
 <link rel="apple-touch-icon" href="/assets/favicon/apple-touch-icon.png">
-<link rel="stylesheet" href="/assets/saudi-home/saudi-home.css?v=20261013">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/assets/design-system/tokens.css">
+<link rel="stylesheet" href="/assets/design-system/base.css">
+<link rel="stylesheet" href="/assets/design-system/arcade.css">
 <link rel="stylesheet" href="/assets/site-chrome.css">
-<link rel="stylesheet" href="/assets/game-bar.css?v=20261027b">
 <style>
-  /* The Saudi Home lobby look (lobby_handoff/lobby-mobile.html). */
-  :root{--lobby-green:#4D8F65;--lobby-green-dark:#3E7853;
-    --lobby-band:repeating-linear-gradient(90deg,#4D8F65 0 14px,#221611 14px 18px,#FBF5EA 18px 22px,#221611 22px 26px,#DC957B 26px 30px,#221611 30px 34px)}
-  body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
-  .band{height:8px;background:var(--lobby-band);flex:none}
-  .strip{height:64px;flex:none;background:url('/assets/saudi-home/lobby-textile.webp') center 30%/cover;box-shadow:inset 0 -10px 18px -12px rgba(43,28,19,.35)}
-  .wrap{flex:1;width:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column}
-  #code{text-transform:uppercase;letter-spacing:.2em;font-weight:700}
-  .field__box{height:52px}
-  .field__box:focus-within{border-color:var(--lobby-green);box-shadow:0 0 0 3px rgba(77,143,101,.22)}
-  .go{height:56px;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:var(--radius-s);background:var(--lobby-green);
-    color:var(--sand-50);box-shadow:var(--shadow-button);font:600 22px/1 var(--font-body);cursor:pointer}
-  .go:hover{background:var(--lobby-green-dark)}
-  .go:disabled{background:var(--sand-200);color:var(--ink-300);box-shadow:none;cursor:not-allowed}
-  html[dir="rtl"] .go .ic{transform:scaleX(-1)}
+  *{ box-sizing:border-box; }
+  body{ margin:0; font-family:var(--font-body); line-height:1.6; overflow-x:hidden;
+    min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; }
+  h1,h2{ font-family:var(--font-display); margin:0; line-height:1.12; font-weight:700; }
+  p{ margin:0; } a{ color:inherit; } button{ font-family:var(--font-body); cursor:pointer; }
+  .wrap{ max-width:1120px; margin:0 auto; padding-inline:24px; position:relative; z-index:1; width:100%; }
+  .lang-fade{ transition:opacity .2s ease; } .lang-fade.fading{ opacity:0; }
+
+  /* The home page's entrance: one staggered rise on load. */
+  .reveal{ opacity:0; transform:translateY(18px); animation:rise .7s cubic-bezier(.22,.9,.28,1) forwards; }
+  .reveal.r1{ animation-delay:.05s; } .reveal.r2{ animation-delay:.16s; } .reveal.r3{ animation-delay:.27s; }
+  @keyframes rise{ to{ opacity:1; transform:none; } }
+  @media (prefers-reduced-motion:reduce){ .lang-fade{ transition:none !important; } .reveal{ opacity:1; transform:none; animation:none; } }
+
+  main{ flex:1; display:flex; }
+  .join{ flex:1; display:flex; flex-direction:column; align-items:center; text-align:center;
+    padding-block:72px 96px; }
+  .join h1{ font-size:clamp(30px,5vw,44px); }
+  html[dir="rtl"] .join h1{ font-size:clamp(32px,6vw,50px); }
+  .join p.sub{ margin-top:18px; margin-inline:auto; font-size:17px; color:var(--text-secondary); max-width:440px; }
+
+  /* The home page's room-code "ticket", grown into the page's main card. */
+  .ticket{
+    margin-top:40px; width:100%; max-width:440px; text-align:start;
+    display:flex; flex-direction:column; gap:16px;
+    background:var(--surface-card); border:1px dashed var(--border-subtle); border-top:2px solid var(--electric-purple);
+    border-radius:var(--radius-lg); padding:24px; box-shadow:var(--shadow-card); transition:box-shadow .3s ease;
+  }
+  .ticket:focus-within{ box-shadow:var(--glow-purple); }
+  .ticket label{ font-size:13px; color:var(--text-muted); font-weight:600; }
+  #code{
+    width:100%; margin-top:8px; background:var(--surface-raised); border:1px solid var(--border-subtle); border-radius:6px;
+    padding:14px 16px; color:var(--text-primary); font-family:var(--font-body); font-size:22px; font-weight:800;
+    letter-spacing:.24em; text-transform:uppercase; text-align:center;
+  }
+  #code::placeholder{ color:var(--text-muted); opacity:.7; letter-spacing:normal; font-weight:400; font-size:16px; text-transform:none; }
+  #code:focus{ outline:2px solid var(--electric-purple); outline-offset:1px; }
+  .hint{ font-size:13px; color:var(--text-muted); min-height:0; }
+  .hint:empty{ display:none; }
+  .hint.is-error{ color:var(--neon-pink); }
+  .ticket .bh-btn{ width:100%; text-decoration:none; }
+  .ticket .bh-btn[hidden], .pick[hidden]{ display:none; }
+
   /* One code, several open games (an event's shared code): pick one. */
-  .pick{display:flex;flex-direction:column;gap:12px}
-  .pick[hidden], .go[hidden]{display:none}
-  .pick__title{font:600 18px/1.3 var(--font-body)}
+  .pick{ display:flex; flex-direction:column; gap:10px; }
+  .pick .bh-btn, .pick .bh-btn:hover{ color:#FFFFFF; }
+  .pick__title{ font-family:var(--font-display); font-weight:700; font-size:17px; }
+
+  .help{ margin-top:22px; font-size:14px; color:var(--text-muted); }
+  .help a{ font-weight:700; color:var(--text-secondary); text-decoration:none; border-bottom:1px solid var(--border-strong); }
+  .help a:hover{ color:var(--text-primary); }
 </style>
 </head>
-<body>
-<!-- The Bahjah bar, as on every game's screens (assets/game-bar.css). -->
-<header class="site-header game-bar">
+<body class="bh-ds">
+
+<header class="site-header">
   <div class="wrap nav">
     <a href="/" class="nav-brand"><img class="brand-logo" src="/assets/logos/bahjah-wordmark.png?v=20260823" alt="Bahjah"></a>
+    <ul class="nav-links">
+      <li><a href="/about.html" class="lang-fade" data-en="About" data-ar="من نحن">About</a></li>
+      <li><a href="/our-games.html" class="lang-fade" data-en="Our Games" data-ar="ألعابنا">Our Games</a></li>
+      <li><a href="/how-to-play.html" class="lang-fade" data-en="How to Play" data-ar="طريقة اللعب">How to Play</a></li>
+      <li><a href="/contact.html" class="lang-fade" data-en="Contact" data-ar="تواصل معنا">Contact</a></li>
+    </ul>
     <div class="nav-right">
       <div class="switch">
-        <button type="button" data-lang="en">EN</button>
+        <button type="button" id="btn-en" class="active" onclick="setLang('en')">EN</button>
         <span class="sep">/</span>
-        <button type="button" data-lang="ar">ع</button>
+        <button type="button" id="btn-ar" onclick="setLang('ar')">ع</button>
       </div>
     </div>
   </div>
 </header>
-<div class="band"></div><div class="strip" role="presentation"></div>
-<div class="wrap">
-  <form id="f" style="flex:1;display:flex;flex-direction:column;gap:22px;padding:36px 24px calc(28px + env(safe-area-inset-bottom))">
-    <div style="font:500 44px/1 var(--font-display)" data-t="title">Join a game</div>
-    <div style="font:italic 500 20px/1.35 var(--font-body);color:var(--ink-700)" data-t="lede">Enter the code shown on the big screen.</div>
-    <div style="flex:1"></div>
-    <label class="field">
-      <span class="field__label" data-t="label">Game code</span>
-      <span class="field__box"><input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. HY4K" required></span>
-      <span class="field__hint" id="hint"></span>
-    </label>
-    <div class="pick" id="pick" hidden>
-      <div class="pick__title" data-t="pick">Which game?</div>
+
+<main>
+  <section class="join wrap">
+    <h1 class="lang-fade reveal r1" data-en="Join a game" data-ar="انضم إلى لعبة">Join a game</h1>
+    <p class="sub lang-fade reveal r2" data-en="Enter the code shown on the big screen." data-ar="أدخل الرمز الظاهر على الشاشة الكبيرة.">Enter the code shown on the big screen.</p>
+
+    <form class="ticket reveal r3" id="f">
+      <label for="code"><span class="lang-fade" data-en="Game code" data-ar="رمز اللعبة">Game code</span>
+        <input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. HY4K" required>
+      </label>
+      <p class="hint" id="hint" aria-live="polite"></p>
+      <div class="pick" id="pick" hidden>
+        <div class="pick__title lang-fade" data-en="Which game?" data-ar="أي لعبة؟">Which game?</div>
+      </div>
+      <button class="bh-btn bh-btn--primary bh-btn--lg" type="submit" id="go"><span class="lang-fade" data-en="Join" data-ar="انضم">Join</span></button>
+    </form>
+
+    <p class="help reveal r3"><span class="lang-fade" data-en="Want to host instead?" data-ar="تبغى تستضيف لعبة؟">Want to host instead?</span>
+      <a href="/" class="lang-fade" data-en="Pick a game" data-ar="اختر لعبة">Pick a game</a></p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap foot-row">
+    <p class="copy lang-fade" data-en="© 2026 Bahjah. All rights reserved." data-ar="© ٢٠٢٦ بهجة. جميع الحقوق محفوظة.">© 2026 Bahjah. All rights reserved.</p>
+    <div class="social-icons">
+      <a class="social-icon" aria-label="X" href="https://x.com/playbahjah?s=11&amp;t=Dk0ESIiNrkNccTDbnlo2gg" target="_blank" rel="noopener noreferrer"><svg class="icon-x" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+      <a class="social-icon" aria-label="TikTok" href="https://www.tiktok.com/@play.bahjah?_r=1&amp;_t=ZS-98BjoxVTPzs" target="_blank" rel="noopener noreferrer"><svg class="icon-tiktok" viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 5.82s.51.5 0 0A4.278 4.278 0 0 1 15.54 3h-3.09v12.4a2.592 2.592 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6c0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64c0 3.33 2.76 5.7 5.69 5.7c3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48z"/></svg></a>
+      <a class="social-icon" aria-label="Instagram" href="https://www.instagram.com/play.bahjah?igsh=MTBkYzN1YWFuZjMwag==" target="_blank" rel="noopener noreferrer"><svg class="icon-instagram" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg></a>
+      <a class="social-icon" aria-label="Snapchat" href="https://snapchat.com/t/HbxqO8hj" target="_blank" rel="noopener noreferrer"><svg class="icon-snapchat" viewBox="0 0 24 24" fill="currentColor"><path d="M12.206.793c.99 0 4.347.276 5.93 3.821.529 1.193.403 3.219.299 4.847l-.003.06c-.012.18-.022.345-.03.51.075.045.203.09.401.09.3-.016.659-.12 1.033-.301.165-.088.344-.104.464-.104.182 0 .359.029.509.09.45.149.734.479.734.838.015.449-.35.839-1.113 1.168-.089.029-.209.075-.344.119-.45.135-1.213.36-1.416.809-.09.224-.061.524.12.868l.015.015c.06.15 1.526 3.475 4.791 4.014.255.044.435.27.42.509 0 .075-.015.135-.03.195-.24.569-1.302.988-3.246 1.271-.059.089-.12.375-.164.57-.029.179-.074.36-.134.553-.076.271-.27.405-.494.405h-.03c-.135 0-.313-.031-.523-.074-.36-.075-.809-.164-1.402-.164-.329 0-.673.03-1.017.089-.672.104-1.239.464-1.898.884-.988.626-2.041 1.276-3.437 1.276-1.398 0-2.451-.65-3.439-1.276-.659-.42-1.226-.78-1.898-.884-.344-.059-.688-.089-1.017-.089-.593 0-1.042.089-1.402.164-.21.043-.388.074-.523.074h-.03c-.224 0-.418-.134-.494-.405-.06-.193-.105-.374-.134-.553-.044-.195-.105-.481-.164-.57-1.944-.283-3.006-.702-3.246-1.271-.015-.06-.03-.12-.03-.195-.015-.239.165-.465.42-.509 3.265-.539 4.731-3.864 4.791-4.014l.015-.015c.181-.344.21-.644.12-.868-.203-.449-.966-.674-1.416-.809-.135-.044-.255-.09-.344-.119-.763-.329-1.128-.719-1.113-1.168 0-.359.284-.689.734-.838.15-.061.327-.09.509-.09.12 0 .299.016.464.104.374.181.733.285 1.033.301.198 0 .326-.045.401-.09-.008-.165-.018-.33-.03-.51l-.003-.06c-.104-1.628-.23-3.654.299-4.847C7.844 1.069 11.201.793 12.206.793z"/></svg></a>
     </div>
-    <button class="go" type="submit" id="go"><span data-t="go">Continue</span><span class="ic" style="--i:url(/assets/saudi-home/icons/arrow-right.svg);--s:20px"></span></button>
-  </form>
-</div>
+  </div>
+</footer>
+
 <script>
-(function () {
-  const COPY = {
-    en: { title: 'Join a game', lede: 'Enter the code shown on the big screen.', label: 'Game code', go: 'Continue', ph: 'e.g. HY4K',
-      missing: 'We could not find a game with that code. Check the big screen and try again.', pick: 'Which game?' },
-    ar: { title: 'انضم إلى لعبة', lede: 'أدخل الرمز الظاهر على الشاشة الكبيرة.', label: 'رمز اللعبة', go: 'متابعة', ph: 'مثلاً HY4K',
-      missing: 'لم نجد لعبة بهذا الرمز. تحقق من الشاشة الكبيرة وحاول مرة أخرى.', pick: 'أي لعبة؟' },
-  };
-  // The games an event's shared code can stand for.
-  const GAME_NAMES = {
-    trivia: { en: 'Trivia', ar: 'سؤال و جواب' },
-    auction: { en: 'Auction', ar: 'مزاد' },
-    'knows-you-best': { en: 'Knows You Best', ar: 'عارفكم' },
-  };
-  let rooms = null;
-  let lang = document.documentElement.getAttribute('lang') === 'ar' ? 'ar' : 'en';
-  function applyLang() {
-    document.documentElement.setAttribute('lang', lang);
-    document.documentElement.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
-    document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = COPY[lang][el.dataset.t]; });
-    document.getElementById('code').placeholder = COPY[lang].ph;
-    if (hint.classList.contains('is-error')) hint.textContent = COPY[lang].missing;
-    if (rooms) showPick(rooms);
-    document.dispatchEvent(new CustomEvent('bahjah:lang-change', { detail: { lang } }));
-  }
-  // The Bahjah bar's EN / ع.
-  window.gameBarSetLang = (next) => {
-    if (next === lang) return;
+let lang = document.documentElement.getAttribute('lang') === 'ar' ? 'ar' : 'en';
+const COPY = {
+  en: { ph: 'e.g. HY4K', missing: 'We could not find a game with that code. Check the big screen and try again.' },
+  ar: { ph: 'مثلاً HY4K', missing: 'لم نجد لعبة بهذا الرمز. تحقق من الشاشة الكبيرة وحاول مرة أخرى.' },
+};
+// The games an event's shared code can stand for.
+const GAME_NAMES = {
+  trivia: { en: 'Trivia', ar: 'سؤال و جواب' },
+  auction: { en: 'Auction', ar: 'مزاد' },
+  'knows-you-best': { en: 'Knows You Best', ar: 'عارفكم' },
+};
+let rooms = null;
+const input = document.getElementById('code');
+const go = document.getElementById('go');
+const pick = document.getElementById('pick');
+const hint = document.getElementById('hint');
+
+function applyLang() {
+  document.documentElement.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+  document.documentElement.setAttribute('lang', lang);
+  document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+  document.getElementById('btn-ar').classList.toggle('active', lang === 'ar');
+  document.querySelectorAll('.lang-fade').forEach((el) => {
+    const val = el.getAttribute('data-' + lang);
+    if (val !== null) el.textContent = val;
+  });
+  input.placeholder = COPY[lang].ph;
+  if (hint.classList.contains('is-error')) hint.textContent = COPY[lang].missing;
+  if (rooms) showPick(rooms);
+}
+function setLang(next) {
+  if (next === lang) return;
+  const els = document.querySelectorAll('.lang-fade');
+  els.forEach((el) => el.classList.add('fading'));
+  setTimeout(() => {
     lang = next;
-    try { localStorage.setItem('bahjah_lang', lang); } catch (e) { /* private mode */ }
     applyLang();
-  };
-  const hint = document.getElementById('hint');
-  applyLang();
-  document.documentElement.style.visibility = '';
-  const input = document.getElementById('code');
-  const go = document.getElementById('go');
-  const pick = document.getElementById('pick');
-  const lobbyUrl = (r) => `/${r.gameType}-lobby.html?code=${encodeURIComponent(r.code)}`;
-  // A button per open game, under the code.
-  function showPick(list) {
-    pick.querySelectorAll('a').forEach((a) => a.remove());
-    list.forEach((r) => {
-      const a = document.createElement('a');
-      a.className = 'go';
-      a.href = lobbyUrl(r);
-      a.style.textDecoration = 'none';
-      a.textContent = (GAME_NAMES[r.gameType] || { en: r.gameType, ar: r.gameType })[lang];
-      pick.appendChild(a);
-    });
-    pick.hidden = false;
-    go.hidden = true;
-  }
-  input.addEventListener('input', () => {
-    if (!rooms) return;
-    rooms = null;
-    pick.hidden = true;
-    go.hidden = false;
+    els.forEach((el) => el.classList.remove('fading'));
+    try { localStorage.setItem('bahjah_lang', lang); } catch (e) { /* private mode */ }
+  }, 180);
+}
+
+const lobbyUrl = (r) => `/${r.gameType}-lobby.html?code=${encodeURIComponent(r.code)}`;
+// A button per open game, under the code.
+function showPick(list) {
+  pick.querySelectorAll('a').forEach((a) => a.remove());
+  list.forEach((r) => {
+    const a = document.createElement('a');
+    a.className = 'bh-btn bh-btn--secondary bh-btn--md';
+    a.href = lobbyUrl(r);
+    a.textContent = (GAME_NAMES[r.gameType] || { en: r.gameType, ar: r.gameType })[lang];
+    pick.appendChild(a);
   });
-  const prefill = new URLSearchParams(location.search).get('code');
-  if (prefill) input.value = prefill;
-  input.focus();
-  document.getElementById('f').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const code = input.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    if (!code) return;
-    go.disabled = true;
-    hint.classList.remove('is-error');
-    hint.textContent = '';
-    try {
-      const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/lookup`);
-      if (!res.ok) throw new Error('not found');
-      const data = await res.json();
-      if (Array.isArray(data.rooms)) {
-        rooms = data.rooms;
-        go.disabled = false;
-        showPick(rooms);
-        return;
-      }
-      location.href = lobbyUrl({ gameType: data.gameType, code: data.code || code });
-    } catch (err) {
-      hint.textContent = COPY[lang].missing;
-      hint.classList.add('is-error');
+  pick.hidden = false;
+  go.hidden = true;
+}
+input.addEventListener('input', () => {
+  if (!rooms) return;
+  rooms = null;
+  pick.hidden = true;
+  go.hidden = false;
+});
+
+applyLang();
+document.documentElement.style.visibility = '';
+
+const prefill = new URLSearchParams(location.search).get('code');
+if (prefill) input.value = prefill;
+input.focus();
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const code = input.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  if (!code) return;
+  go.disabled = true;
+  hint.classList.remove('is-error');
+  hint.textContent = '';
+  try {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/lookup`);
+    if (!res.ok) throw new Error('not found');
+    const data = await res.json();
+    if (Array.isArray(data.rooms)) {
+      rooms = data.rooms;
       go.disabled = false;
+      showPick(rooms);
+      return;
     }
-  });
-  // Sent here with a code (bahjah.com/j/<event code>): look it up at once.
-  if (prefill) document.getElementById('f').requestSubmit();
-})();
+    location.href = lobbyUrl({ gameType: data.gameType, code: data.code || code });
+  } catch (err) {
+    hint.textContent = COPY[lang].missing;
+    hint.classList.add('is-error');
+    go.disabled = false;
+  }
+});
+// Sent here with a code (bahjah.com/j/<event code>): look it up at once.
+if (prefill) document.getElementById('f').requestSubmit();
 </script>
 <script src="/assets/theme-toggle.js"></script>
-<script src="/assets/game-bar.js?v=20261027b"></script>
+<script src="/assets/mobile-nav.js"></script>
 </body>
 </html>
