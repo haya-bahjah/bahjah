@@ -493,13 +493,18 @@ function maybeResolveAnswering(ctx: GameEngineContext, data: KnowsYouBestData): 
   return { phase: 'answering', data };
 }
 
+// A player is done matching once they have sent their board -- complete,
+// or partial through the phone's "Submit anyway". Only that button sends
+// one, and the phone answers it with "Matches locked in", so the room has to
+// agree: counting only complete boards left a room that had all pressed it
+// waiting forever, with nothing on the TV to move it on. A player who sent
+// early can still change their board until the last one is in.
+function hasSentBoard(data: KnowsYouBestData, userId: string): boolean {
+  return Object.prototype.hasOwnProperty.call(data.guesses ?? {}, userId);
+}
+
 function guessingDone(ctx: GameEngineContext, data: KnowsYouBestData): boolean {
-  const order = data.shuffledAuthorOrder ?? [];
-  const guesses = data.guesses ?? {};
-  return awaitedMembers(ctx).every((m) => {
-    const need = order.filter((authorId) => authorId !== m.userId).length;
-    return Object.keys(guesses[m.userId] ?? {}).length >= need;
-  });
+  return awaitedMembers(ctx).every((m) => hasSentBoard(data, m.userId));
 }
 
 function maybeResolveGuessing(ctx: GameEngineContext, data: KnowsYouBestData): GameEngineResult<KnowsYouBestData> {
@@ -748,10 +753,7 @@ export const knowsYouBestEngine: GameEngine<KnowsYouBestData, KnowsYouBestAction
       if (myIndex >= 0) view.myAnswerIndex = myIndex;
       view.myGuesses = data.guesses?.[viewerUserId] ?? {};
       const guesses = data.guesses ?? {};
-      view.guessedUserIds = Object.keys(guesses).filter((guesserId) => {
-        const need = order.filter((authorId) => authorId !== guesserId).length;
-        return Object.keys(guesses[guesserId] ?? {}).length >= need;
-      });
+      view.guessedUserIds = Object.keys(guesses).filter((guesserId) => hasSentBoard(data, guesserId));
       view.guessedCount = view.guessedUserIds.length;
       view.matchingOpen = data.matchingOpen === true;
       view.waitingOnUserIds = awaitedMembers(ctx)

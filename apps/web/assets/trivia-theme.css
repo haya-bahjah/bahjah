@@ -586,6 +586,9 @@ body.tv{ margin:0; background:var(--surface-page); }
 }
 .tv .tv-rank-row.is-me .tv-rank-av{ background:var(--ink); color:var(--tv-gold); }
 .tv .tv-rank-name{ flex:1; display:flex; align-items:center; gap:8px; font-size:16px; font-weight:700; min-width:0; }
+/* The name itself: cut with an ellipsis, and laid out in its own direction,
+   so a long Latin name on an Arabic screen loses its end, not its start. */
+.tv .tv-rank-nm{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; unicode-bidi:plaintext; }
 .tv .tv-rank-delta{
   flex:none; padding:5px 11px; border-radius:999px;
   background:var(--tv-gold); color:var(--tv-on-medal);
@@ -665,7 +668,7 @@ body.tv{ margin:0; background:var(--surface-page); }
   flex:none; display:grid; place-items:center; width:30px; height:30px; border-radius:8px;
   font-family:var(--font-display); font-size:13px; font-weight:700; color:var(--tv-on-green);
 }
-.tv .tv-final-name{ flex:1; font-weight:700; min-width:0; }
+.tv .tv-final-name{ flex:1; font-weight:700; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; unicode-bidi:plaintext; }
 .tv .tv-final-delta{ flex:none; font-family:var(--font-pixel); font-size:11px; color:var(--tv-green); }
 .tv .tv-final-pts{ flex:none; font-family:var(--font-display); font-size:20px; font-weight:700; }
 
@@ -730,7 +733,7 @@ body.tv{ margin:0; background:var(--surface-page); }
 .tv .tv-lobby-panel .host-banner:empty{ display:none; }
 
 .tv .tv-lobby-panel .tv-players{
-  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px;
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px;
   padding:22px 28px 26px; align-content:start; flex:1;
 }
 .tv .tv-seat{
@@ -740,9 +743,9 @@ body.tv{ margin:0; background:var(--surface-page); }
 }
 .tv .tv-seat-av{ flex:none; width:28px; height:28px; display:block; }
 .tv .tv-seat-av > *{ width:100%; height:100%; }
-.tv .tv-seat-name{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tv .tv-seat-name{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; unicode-bidi:plaintext; }
 .tv .tv-seat-tag{
-  flex:none; font-family:var(--font-pixel); font-size:9px; letter-spacing:.06em;
+  flex:none; white-space:nowrap; font-family:var(--font-pixel); font-size:9px; letter-spacing:.06em;
   text-transform:uppercase; color:var(--tv-on-panel-dim);
 }
 .tv .tv-seat.is-ready .tv-seat-tag{ color:var(--tv-green); }

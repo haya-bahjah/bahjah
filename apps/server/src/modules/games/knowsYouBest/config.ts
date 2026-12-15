@@ -1,4 +1,6 @@
 import { redis } from '../../../db/redis';
+import { prisma } from '../../../db/prisma';
+import { getEventGame } from '../../events/registry';
 import { getPromptBankSync, KYB_BUILTIN_CATEGORIES, type KnowsYouBestPrompt } from './promptBank';
 
 export interface KnowsYouBestRoomConfig {
@@ -52,9 +54,20 @@ export function canonicalCategory(name: string): string {
 // host-authored prompts; that is gone along with the rest of the custom-question
 // feature, so there is nothing to merge here any more.
 export async function resolveKnowsYouBestPool(
-  _code: string,
+  code: string,
   config: KnowsYouBestRoomConfig
 ): Promise<KnowsYouBestPrompt[]> {
   const wanted = new Set(config.categories.map(canonicalCategory));
-  return getPromptBankSync().filter((p) => wanted.has(canonicalCategory(p.category)));
+  // An event can narrow the categories its rooms offer (EventGame.kybCategories).
+  const allowed = await eventKybCategories(code);
+  const bank = getPromptBankSync();
+  const pool = bank.filter((p) => wanted.has(canonicalCategory(p.category)) && (!allowed || allowed.has(canonicalCategory(p.category))));
+  // A config that only named categories the event leaves out still plays.
+  return pool.length || !allowed ? pool : bank.filter((p) => allowed.has(canonicalCategory(p.category)));
+}
+
+async function eventKybCategories(code: string): Promise<Set<string> | null> {
+  const room = await prisma.room.findUnique({ where: { code }, select: { eventId: true } });
+  const list = getEventGame(room?.eventId, 'knows-you-best')?.kybCategories;
+  return list && list.length ? new Set(list.map(canonicalCategory)) : null;
 }
