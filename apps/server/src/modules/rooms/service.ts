@@ -71,6 +71,7 @@ function eventSummary(eventId: string | null, gameType: GameType): RoomSummary['
     lang: event.lang,
     maxPlayers: roomPlayerLimits(gameType, eventId).max,
     ...(event.roomCode ? { roomCode: event.roomCode } : {}),
+    ...(event.homePath ? { homePath: event.homePath } : {}),
   };
 }
 

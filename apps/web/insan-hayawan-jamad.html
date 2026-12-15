@@ -375,9 +375,7 @@ function focusJoinRow(){
   document.getElementById('room-input').focus();
 }
 
-document.getElementById('room-input').addEventListener('keydown', (e) => {
-  if(e.key === 'Enter') BahjahRoomActions.joinByCode('room-input');
-});
+// Enter in the code box joins: room-actions.js handles it for every page.
 
 initSession();
 document.getElementById('theme-btn').innerHTML = theme === 'dark' ? '&#9789;' : '&#9788;';

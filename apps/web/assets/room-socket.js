@@ -312,9 +312,70 @@
     global.addEventListener('online', nudge);
     global.addEventListener('pageshow', nudge);
 
+    socket.on('room:update', watchEventHome);
+    // A game's screens draw their own links (a finished game's "back" button):
+    // point those home too, once the page has drawn them.
+    socket.on('game:state', function () { if (eventHome) setTimeout(pointLinksHome, 0); });
+
     socket.bahjahConnectionState = function () { return state; };
     return socket;
   }
+
+  // An event room's host runs the night from one screen, and that screen's
+  // way "back" is the event's own page, where the next game is opened -- not
+  // the public site, which sent the host hunting for the event link again.
+  // Only the host's screen: a player sent there could open a game themselves.
+  // The room summary carries the event's page (event.homePath) only for
+  // events whose link is not secret.
+  var eventHome = null;
+  var SITE_HOME_PATHS = {
+    '/': 1, '/index.html': 1, '/bahjah-landing': 1, '/bahjah-landing.html': 1,
+    '/our-games': 1, '/our-games.html': 1,
+  };
+
+  function currentUserId() {
+    try {
+      // session.js declares BahjahSession with a top-level const: a global
+      // binding, but not a property of window, so it is looked up by name.
+      var s = typeof BahjahSession !== 'undefined' ? BahjahSession : null;
+      var u = s && s.getActiveUser && s.getActiveUser();
+      return (u && u.id) || null;
+    } catch (_) { return null; }
+  }
+
+  function isSiteHomeLink(a) {
+    if (!a || !a.getAttribute('href')) return false;
+    try {
+      var url = new URL(a.getAttribute('href'), location.href);
+      return url.origin === location.origin && !!SITE_HOME_PATHS[url.pathname];
+    } catch (_) { return false; }
+  }
+
+  function pointLinksHome() {
+    if (!eventHome) return;
+    var links = document.querySelectorAll('a[href]');
+    for (var i = 0; i < links.length; i++) {
+      if (isSiteHomeLink(links[i])) links[i].setAttribute('href', eventHome);
+    }
+  }
+
+  function watchEventHome(summary) {
+    var home = summary && summary.event && summary.event.homePath;
+    var me = currentUserId();
+    var next = (home && me && summary.starterId === me) ? home : null;
+    if (next === eventHome) return;
+    eventHome = next;
+    pointLinksHome();
+  }
+
+  // Links drawn after the summary arrived (a finished game's "back" button)
+  // are caught as they are clicked.
+  document.addEventListener('click', function (e) {
+    if (!eventHome || e.defaultPrevented || e.button !== 0) return;
+    var a = e.target && e.target.closest && e.target.closest('a[href]');
+    if (!a || !isSiteHomeLink(a)) return;
+    a.setAttribute('href', eventHome);
+  }, true);
 
   global.BahjahSocket = { create: create };
 })(window);

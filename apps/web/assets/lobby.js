@@ -126,6 +126,11 @@
     if (latestRoom.status === 'ended') {
       return LANG === 'ar' ? `انتهت الغرفة ${shown}.` : `Room ${shown} has ended.`;
     }
+    // A game that has ended is not "in progress" while the room waits for
+    // the host to start the next one.
+    if (latestState && latestState.phase === 'finished') {
+      return LANG === 'ar' ? `الغرفة ${shown} · انتهت اللعبة` : `Room ${shown} · game over`;
+    }
     const detail = latestState && latestState.data && latestState.data.message ? ` — ${latestState.data.message}` : '';
     return LANG === 'ar' ? `الغرفة ${shown} · قيد اللعب${detail}` : `Room ${shown} · in progress${detail}`;
   }

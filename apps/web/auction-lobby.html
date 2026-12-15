@@ -88,6 +88,7 @@
   .tvl-foot .tvl-summary{ font-size:14px; font-weight:700; color:var(--auc-brick); max-width:200px; }
   .tvl-foot .start-btn{ min-width:300px; }
   .tvl-wait{ font-size:15px; font-weight:700; color:var(--auc-brick); }
+  .tvl-min[hidden]{ display:none; }
   .tvl-min{ margin:0; font-size:14px; font-weight:700; color:var(--auc-brick); }
 </style>
 </head>
@@ -361,6 +362,8 @@ function paintLobby(){
   paintRules();
   // In a phones-only room the host is one of the players.
   const players = room.hostPlays ? room.members : room.members.filter((m) => !m.isHost);
+  // The minimum is only worth a warning until it is met.
+  document.querySelectorAll('.tvl-min').forEach((el) => { el.hidden = players.length >= 3; });
   const host = Boolean(lobby.isPassiveScreen);
   const tv = host && window.innerWidth >= 900;
   // A host playing along in a phones-only room still runs the room: they get

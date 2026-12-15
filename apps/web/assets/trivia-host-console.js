@@ -212,7 +212,7 @@
           <img src="assets/logos/trivia-logo.png" alt="">
           <span class="tv-qcount">${
             lang === 'ar'
-              ? `السؤال ${d.roundIndex + 1} من ${d.totalRounds}`
+              ? `السؤال ${formatScore(d.roundIndex + 1)} من ${formatScore(d.totalRounds)}`
               : `Question ${d.roundIndex + 1} of ${d.totalRounds}`
           }</span>
         </div>
@@ -330,7 +330,7 @@
           </div>
           <div class="demo-footer">${
             lang === 'ar'
-              ? `${answeredCount} من ${players.length} أجابوا`
+              ? `${formatScore(answeredCount)} من ${formatScore(players.length)} أجابوا`
               : `${answeredCount} of ${players.length} answered`
           }</div>
         </div>
@@ -403,6 +403,7 @@
   // measured against the leader, so the room can see how close the race is.
   function renderStandings(d, lang) {
     const rows = rankedRows(d.scores || {});
+    const places = sharedPlaces(rows);
     const deltas = d.lastRoundScores || {};
     const topScore = rows.reduce((max, r) => Math.max(max, r.score), 0) || 1;
     mount.innerHTML = `
@@ -426,11 +427,11 @@
       return `
         <div class="tv-rank-row">
           <div class="tv-rank-line">
-            <span class="tv-rank-no">${i + 1}</span>
+            <span class="tv-rank-no">${formatScore(places[i])}</span>
             <span class="tv-rank-av">${initial}</span>
-            <span class="tv-rank-name">${row.displayName}</span>
-            ${delta && delta.total ? `<span class="tv-rank-delta">+${delta.total}</span>` : ''}
-            <span class="tv-rank-total" data-score="${row.score}">${row.score}</span>
+            <span class="tv-rank-name"><span class="tv-rank-nm">${row.displayName}</span></span>
+            ${delta && delta.total ? `<span class="tv-rank-delta">+${formatScore(delta.total)}</span>` : ''}
+            <span class="tv-rank-total" data-score="${row.score}">${formatScore(row.score)}</span>
           </div>
           <div class="tv-rank-bar"><span data-bar style="width:${pct}%"></span></div>
         </div>`;
@@ -450,7 +451,7 @@
     const ringEl = document.getElementById('hc-ring');
     window.BahjahTimerBar.start('hc', document.getElementById('hc-timer-fill'), null, endsAt, {
       onTick: (secs) => {
-        if (textEl) textEl.textContent = String(secs);
+        if (textEl) textEl.textContent = formatScore(secs);
         // The phone turns its ring and bar pink in the last five seconds;
         // the TV does the same so both surfaces panic together.
         const danger = secs <= 5;
@@ -483,6 +484,15 @@
   // up in the same shape, so Arabic never counts in Latin digits and snaps.
   function formatScore(n) {
     return Number(n || 0).toLocaleString(LANG_ATTR() === 'ar' ? 'ar-EG' : 'en-US');
+  }
+
+  // Each row's place, shared by players level on points (1, 2, 2, 4).
+  function sharedPlaces(rows) {
+    const places = [];
+    rows.forEach((r, i) => {
+      places[i] = i > 0 && rows[i - 1].score === r.score ? places[i - 1] : i + 1;
+    });
+    return places;
   }
 
   // The winner card's confetti and crown, copied from trivia-play.js rather
@@ -535,6 +545,7 @@
     const stats = d.finalStats || {};
     const winnerIds = new Set(d.winnerUserIds || []);
     const rows = rankedRows(scores);
+    const places = sharedPlaces(rows);
 
     // The card crowns exactly one player. The server can name more than one in
     // winnerUserIds when scores tie, but this screen is the moment the room
@@ -595,7 +606,7 @@
     `;
 
     window.BahjahRankedBoard.render('trivia-host', document.getElementById('hc-board'), rows, (row, i) => {
-      const place = i + 1;
+      const place = places[i];
       const s = stats[row.userId];
       const initial = (row.displayName || '?').trim().charAt(0).toUpperCase();
       const statLine = s

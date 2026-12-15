@@ -72,7 +72,7 @@
 
       if (numEl && secs !== lastWhole) {
         lastWhole = secs;
-        numEl.textContent = secs > 0 ? String(secs) : go;
+        numEl.textContent = secs > 0 ? (lang === 'ar' ? String(secs).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }) : String(secs)) : go;
         numEl.classList.toggle('is-go', secs <= 0);
         // Restart the beat: removing the class and forcing a reflow is the
         // only reliable way to replay a CSS animation on an element that is

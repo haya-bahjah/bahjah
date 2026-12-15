@@ -33,7 +33,7 @@ const QUESTIONS: EventQuestion[] = [
   {
     id: 'almuhaidib-03',
     prompt: "In which city did Abdulkadir Al Muhaidib begin his business journey in 1940?",
-    promptAr: "في أي مدينة بدأ عبدالقادر المهيدب رحلته التجارية عام 1940؟",
+    promptAr: "في أي مدينة بدأ عبدالقادر المهيدب رحلته التجارية عام ١٩٤٠؟",
     choices: ["Riyadh", "Basra", "Al Zubair", "Dammam"],
     choicesAr: ["الرياض", "البصرة", "الزبير", "الدمام"],
     correctIndex: 2,
@@ -41,7 +41,7 @@ const QUESTIONS: EventQuestion[] = [
   {
     id: 'almuhaidib-04',
     prompt: "What type of store did the founder start in 1940?",
-    promptAr: "ما نوع المتجر الذي بدأ به المؤسس عام 1940؟",
+    promptAr: "ما نوع المتجر الذي بدأ به المؤسس عام ١٩٤٠؟",
     choices: ["General supplies store", "Clothing store", "Furniture store", "Electronics store"],
     choicesAr: ["متجر مستلزمات عامة", "متجر ملابس", "متجر أثاث", "متجر أدوات كهربائية"],
     correctIndex: 0,
@@ -49,7 +49,7 @@ const QUESTIONS: EventQuestion[] = [
   {
     id: 'almuhaidib-05',
     prompt: "What business did the founder's store transition into in 1943?",
-    promptAr: "إلى أي نشاط تحوّل متجر المؤسس عام 1943؟",
+    promptAr: "إلى أي نشاط تحوّل متجر المؤسس عام ١٩٤٣؟",
     choices: ["Automotive trading", "Food trading", "Real estate", "Contracting"],
     choicesAr: ["تجارة السيارات", "تجارة الأغذية", "العقارات", "المقاولات"],
     correctIndex: 1,
@@ -67,7 +67,7 @@ const QUESTIONS: EventQuestion[] = [
     prompt: "In what year did the Group shift into an active investment company, according to its official story?",
     promptAr: "في أي عام تحولت المجموعة إلى شركة استثمارية نشطة وفقاً لقصتها الرسمية؟",
     choices: ["1980", "1990", "2000", "2010"],
-    choicesAr: ["1980", "1990", "2000", "2010"],
+    choicesAr: ["١٩٨٠", "١٩٩٠", "٢٠٠٠", "٢٠١٠"],
     correctIndex: 2,
   },
   {
@@ -114,32 +114,32 @@ const QUESTIONS: EventQuestion[] = [
     id: 'almuhaidib-13',
     prompt: "Which set correctly lists the Group's four primary investment sectors?",
     promptAr: "أي مجموعة تضم القطاعات الاستثمارية الرئيسية الأربعة للمجموعة؟",
-    choices: ["Food & Consumer, Industrial & Infrastructure, Real Estate, Financial Investments", "Tourism, Aviation, Education, Healthcare", "Retail, Media, Sports, Telecoms", "Agriculture, Mining, Oil, Shipping"],
-    choicesAr: ["الأغذية، الصناعة والبنية التحتية، العقارات، الاستثمارات المالية", "السياحة، الطيران، التعليم، الصحة", "التجزئة، الإعلام، الرياضة، الاتصالات", "الزراعة، التعدين، النفط، الشحن"],
+    choices: ["Food & Consumer, Industrial & Infrastructure, Real Estate, Financial Investments", "Food & Consumer, Healthcare, Real Estate, Telecoms", "Industrial & Infrastructure, Retail, Tourism, Financial Investments", "Food & Consumer, Industrial & Infrastructure, Education, Media"],
+    choicesAr: ["الأغذية، الصناعة والبنية التحتية، العقارات، الاستثمارات المالية", "الأغذية، الصحة، العقارات، الاتصالات", "الصناعة والبنية التحتية، التجزئة، السياحة، الاستثمارات المالية", "الأغذية، الصناعة والبنية التحتية، التعليم، الإعلام"],
     correctIndex: 0,
   },
   {
     id: 'almuhaidib-14',
     prompt: "Which of the following falls under Industrial & Infrastructure?",
     promptAr: "أي المجالات التالية يندرج ضمن قطاع الصناعة والبنية التحتية؟",
-    choices: ["Construction materials and energy", "Hospitality and tourism", "Education and training", "Media production"],
-    choicesAr: ["مواد البناء والطاقة", "الضيافة والسياحة", "التعليم والتدريب", "الإنتاج الإعلامي"],
+    choices: ["Construction materials and energy", "Hotels and tourism resorts", "Schools and training centres", "Television and media production"],
+    choicesAr: ["مواد البناء والطاقة", "الفنادق والمنتجعات السياحية", "المدارس ومراكز التدريب", "الإنتاج التلفزيوني والإعلامي"],
     correctIndex: 0,
   },
   {
     id: 'almuhaidib-15',
     prompt: "What types of projects does the Group's real estate sector develop?",
     promptAr: "ما أنواع المشاريع التي يطورها قطاع العقارات في المجموعة؟",
-    choices: ["Residential only", "Commercial only", "Residential, commercial and mixed-use", "Industrial only"],
-    choicesAr: ["سكنية فقط", "تجارية فقط", "سكنية وتجارية ومتعددة الاستخدامات", "صناعية فقط"],
+    choices: ["Residential and commercial only", "Commercial and industrial", "Residential, commercial and mixed-use", "Industrial and logistics"],
+    choicesAr: ["سكنية وتجارية فقط", "تجارية وصناعية", "سكنية وتجارية ومتعددة الاستخدامات", "صناعية ولوجستية"],
     correctIndex: 2,
   },
   {
     id: 'almuhaidib-16',
     prompt: "Which areas are included in the Group's financial investments, according to its website?",
     promptAr: "ما المجالات التي تشملها استثمارات المجموعة المالية وفقاً لموقعها؟",
-    choices: ["Private and public companies and investment funds", "Restaurants only", "Residential real estate only", "Gold and metals only"],
-    choicesAr: ["شركات خاصة وعامة وصناديق استثمارية", "المطاعم فقط", "العقارات السكنية فقط", "الذهب والمعادن فقط"],
+    choices: ["Private and public companies and investment funds", "Government bonds and bank deposits only", "Gold, silver and other precious metals", "Residential property and land only"],
+    choicesAr: ["شركات خاصة وعامة وصناديق استثمارية", "السندات الحكومية والودائع البنكية فقط", "الذهب والفضة والمعادن الثمينة", "العقارات السكنية والأراضي فقط"],
     correctIndex: 0,
   },
   {
@@ -155,7 +155,7 @@ const QUESTIONS: EventQuestion[] = [
     prompt: "In how many countries does the Group say it has investments or a presence?",
     promptAr: "في كم دولة تقول المجموعة إن لديها استثمارات أو حضوراً؟",
     choices: ["10 countries", "15 countries", "25 countries", "40 countries"],
-    choicesAr: ["10 دول", "15 دولة", "25 دولة", "40 دولة"],
+    choicesAr: ["١٠ دول", "١٥ دولة", "٢٥ دولة", "٤٠ دولة"],
     correctIndex: 2,
   },
   {
@@ -200,8 +200,8 @@ const QUESTIONS: EventQuestion[] = [
   },
   {
     id: 'almuhaidib-24',
-    prompt: "Which value encourages employees to adopt an entrepreneurial mindset and persevere through challenges?",
-    promptAr: "أي قيمة تشجع الموظفين على تبني عقلية ريادية والمثابرة لتجاوز التحديات؟",
+    prompt: "Which value encourages employees to think like business owners and persevere through challenges?",
+    promptAr: "أي قيمة تشجع الموظفين على التفكير كأصحاب أعمال والمثابرة لتجاوز التحديات؟",
     choices: ["Integrity", "Entrepreneurship", "Unity", "Diversity"],
     choicesAr: ["النزاهة", "ريادة الأعمال", "الوحدة", "التنوع"],
     correctIndex: 1,
@@ -218,24 +218,24 @@ const QUESTIONS: EventQuestion[] = [
     id: 'almuhaidib-26',
     prompt: "What is Al Muhaidib Group's stated vision?",
     promptAr: "ما الرؤية المعلنة لمجموعة المهيدب؟",
-    choices: ["To become the largest food company", "To become an innovative, world-class investment company, a reliable partner and an employer of choice", "To focus only on the domestic market", "To become a government company"],
-    choicesAr: ["أن تصبح أكبر شركة أغذية", "أن تصبح شركة استثمارية مبتكرة عالمية المستوى وشريكاً موثوقاً وجهة عمل مفضلة", "التركيز على السوق المحلي فقط", "أن تصبح شركة حكومية"],
+    choices: ["To become the region's largest food and retail company, serving every home", "To become an innovative, world-class investment company, a reliable partner and an employer of choice", "To lead the Kingdom's industrial sector as its foremost local manufacturer", "To become a holding company focused entirely on the domestic market"],
+    choicesAr: ["أن تصبح أكبر شركة أغذية وتجزئة في المنطقة تخدم كل بيت", "أن تصبح شركة استثمارية مبتكرة عالمية المستوى وشريكاً موثوقاً وجهة عمل مفضلة", "أن تقود القطاع الصناعي في المملكة بصفتها أول مصنّع محلي", "أن تصبح شركة قابضة تركز بالكامل على السوق المحلي"],
     correctIndex: 1,
   },
   {
     id: 'almuhaidib-27',
     prompt: "What does the Group's mission seek to achieve while maintaining integrity and ethics?",
     promptAr: "ما الذي تسعى رسالة المجموعة إلى تحقيقه مع المحافظة على النزاهة والأخلاقيات؟",
-    choices: ["High growth, profitability and continuous development", "Reducing investments", "Focusing on one sector", "Expansion without partnerships"],
-    choicesAr: ["النمو المرتفع والربحية والتطوير المستمر", "تقليص الاستثمارات", "التركيز على قطاع واحد", "التوسع دون شراكات"],
+    choices: ["High growth, profitability and continuous development", "Steady growth through a single core sector", "Lower costs by reducing investments", "Rapid expansion without long-term partnerships"],
+    choicesAr: ["النمو المرتفع والربحية والتطوير المستمر", "نمو ثابت عبر قطاع أساسي واحد", "خفض التكاليف بتقليص الاستثمارات", "توسع سريع دون شراكات طويلة الأمد"],
     correctIndex: 0,
   },
   {
     id: 'almuhaidib-28',
     prompt: "What is the name of the Group's charitable and social arm?",
     promptAr: "ما اسم الذراع الخيري والاجتماعي للمجموعة؟",
-    choices: ["Abdulkadir Al Muhaidib Social Foundation", "Misk Foundation", "King Khalid Foundation", "Takaful Foundation"],
-    choicesAr: ["مؤسسة عبدالقادر المهيدب لخدمة المجتمع", "مؤسسة مسك", "مؤسسة الملك خالد", "مؤسسة تكافل"],
+    choices: ["Abdulkadir Al Muhaidib Social Foundation", "Abdulkadir Al Muhaidib Charitable Society", "Al Muhaidib Community Endowment", "Abdulkadir Al Muhaidib Development Fund"],
+    choicesAr: ["مؤسسة عبدالقادر المهيدب لخدمة المجتمع", "جمعية عبدالقادر المهيدب الخيرية", "وقف المهيدب المجتمعي", "صندوق عبدالقادر المهيدب للتنمية"],
     correctIndex: 0,
   },
   {
@@ -243,17 +243,29 @@ const QUESTIONS: EventQuestion[] = [
     prompt: "In what year was Abdulkadir Al Muhaidib Social Foundation established?",
     promptAr: "في أي عام تأسست مؤسسة عبدالقادر المهيدب لخدمة المجتمع؟",
     choices: ["2000", "2008", "2014", "2020"],
-    choicesAr: ["2000", "2008", "2014", "2020"],
+    choicesAr: ["٢٠٠٠", "٢٠٠٨", "٢٠١٤", "٢٠٢٠"],
     correctIndex: 2,
   },
   {
     id: 'almuhaidib-30',
     prompt: "What is one focus area of Abdulkadir Al Muhaidib Social Foundation?",
     promptAr: "ما أحد مجالات تركيز مؤسسة عبدالقادر المهيدب لخدمة المجتمع؟",
-    choices: ["Early childhood development and supporting children with disabilities", "Funding professional sports clubs", "Organising tourism festivals", "Supporting airlines"],
-    choicesAr: ["تنمية الطفولة المبكرة ودعم الأطفال ذوي الإعاقة", "تمويل الأندية الرياضية المحترفة", "تنظيم المهرجانات السياحية", "دعم شركات الطيران"],
+    choices: ["Early childhood development and supporting children with disabilities", "Funding professional sports clubs and tournaments", "Organising tourism festivals and seasonal events", "Sponsoring motorsport and racing teams"],
+    choicesAr: ["تنمية الطفولة المبكرة ودعم الأطفال ذوي الإعاقة", "تمويل الأندية والبطولات الرياضية المحترفة", "تنظيم المهرجانات السياحية والفعاليات الموسمية", "رعاية فرق سباقات السيارات"],
     correctIndex: 0,
   },
+];
+
+// The 30 questions as three games of 10. Some questions give another's
+// answer away -- Q5's "in 1943" answers Q1, Q13 lists the four sectors Q11
+// asks to count, Q22 says "six core values" (Q20), Q3 and Q29-30 name the
+// founder (Q2) and Q29-30 the foundation (Q28) -- so each such pair is split
+// across games. A room plays the game it has seen least of, in turn.
+const deck = (...n: number[]) => n.map((k) => `almuhaidib-${String(k).padStart(2, '0')}`);
+export const ALMUHAIDIB_DECKS: string[][] = [
+  deck(1, 2, 6, 7, 8, 9, 10, 11, 20, 28),
+  deck(3, 4, 5, 12, 13, 14, 15, 22, 29, 30),
+  deck(16, 17, 18, 19, 21, 23, 24, 25, 26, 27),
 ];
 
 export const ALMUHAIDIB_TRIVIA: TriviaQuestion[] = QUESTIONS.map((q) => ({
