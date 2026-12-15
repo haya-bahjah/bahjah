@@ -258,6 +258,20 @@
     return d.scores[me.id] || 0;
   }
 
+  // A count in the digits of the active language.
+  function num(n) {
+    return LANG_ATTR() === 'ar' ? String(n).replace(/\d/g, (x) => '٠١٢٣٤٥٦٧٨٩'[x]) : String(n);
+  }
+
+  // Each row's place, shared by players level on points (1, 2, 2, 4).
+  function sharedPlaces(rows) {
+    const places = [];
+    rows.forEach((r, i) => {
+      places[i] = i > 0 && rows[i - 1].score === r.score ? places[i - 1] : i + 1;
+    });
+    return places;
+  }
+
   // Thousands separators, in the digits of the active language.
   function formatScore(n) {
     return Number(n || 0).toLocaleString(LANG_ATTR() === 'ar' ? 'ar-EG' : 'en-US');
@@ -326,7 +340,7 @@
       {
         onTick: (secs) => {
           if (secs > 0 && secs <= 3) window.BahjahSoundFx.tick();
-          if (label) label.textContent = Math.max(0, secs);
+          if (label) label.textContent = num(Math.max(0, secs));
           if (ring) ring.classList.toggle('is-danger', secs > 0 && secs <= 5);
           // Send a pick the player never got round to submitting rather than
           // let the clock throw it away. Now that answering takes two taps,
@@ -407,7 +421,7 @@
 
   function answeredLine(answeredCount, totalPlayers) {
     return LANG_ATTR() === 'ar'
-      ? `${answeredCount} من ${totalPlayers} أجابوا`
+      ? `${num(answeredCount)} من ${num(totalPlayers)} أجابوا`
       : `${answeredCount} of ${totalPlayers} answered`;
   }
 
@@ -456,7 +470,7 @@
         <div class="tv-qhead">
           <div class="tv-qhead-l">
             <img src="assets/logos/trivia-logo.png?v=20260823" alt="">
-            <span class="tv-qcount">${lang === 'ar' ? `السؤال ${d.roundIndex + 1} من ${d.totalRounds}` : `Question ${d.roundIndex + 1} of ${d.totalRounds}`}</span>
+            <span class="tv-qcount">${lang === 'ar' ? `السؤال ${num(d.roundIndex + 1)} من ${num(d.totalRounds)}` : `Question ${d.roundIndex + 1} of ${d.totalRounds}`}</span>
             ${sndMark()}
           </div>
           <div class="tv-qhead-r">
@@ -551,7 +565,7 @@
 
     const badge = !mine ? '—' : mine.correct ? '✓' : '✕';
     const meta = [
-      lang === 'ar' ? `السؤال ${d.roundIndex + 1} من ${d.totalRounds}` : `Question ${d.roundIndex + 1} of ${d.totalRounds}`,
+      lang === 'ar' ? `السؤال ${num(d.roundIndex + 1)} من ${num(d.totalRounds)}` : `Question ${d.roundIndex + 1} of ${d.totalRounds}`,
       q && q.category ? categoryLabel(q.category, q.categoryAr) : null,
     ].filter(Boolean).join(' · ');
 
@@ -625,6 +639,7 @@
     // Bars are drawn relative to the leader, so first place always fills the
     // row and everyone else reads as a share of it.
     const topScore = rows.reduce((max, r) => Math.max(max, r.score), 0) || 1;
+    const places = sharedPlaces(rows);
 
     box.innerHTML = `
       <div class="tv-stage">
@@ -644,15 +659,15 @@
       const delta = deltas[row.userId];
       const name = isMe ? (lang === 'ar' ? 'أنت' : 'You') : row.displayName;
       const initial = (row.displayName || '?').trim().charAt(0).toUpperCase();
-      const streakTag = delta && delta.streak >= 2 ? `<span class="streak-tag">×${delta.streak}</span>` : '';
+      const streakTag = delta && delta.streak >= 2 ? `<span class="streak-tag">×${num(delta.streak)}</span>` : '';
       const pct = Math.max(4, Math.round((row.score / topScore) * 100));
       return `
         <div class="tv-rank-row ${isMe ? 'is-me' : ''}">
           <div class="tv-rank-line">
-            <span class="tv-rank-no">${i + 1}</span>
+            <span class="tv-rank-no">${num(places[i])}</span>
             <span class="tv-rank-av">${initial}</span>
-            <span class="tv-rank-name">${name}${streakTag}</span>
-            ${delta && delta.total ? `<span class="tv-rank-delta">+${delta.total}</span>` : ''}
+            <span class="tv-rank-name"><span class="tv-rank-nm">${name}</span>${streakTag}</span>
+            ${delta && delta.total ? `<span class="tv-rank-delta">+${formatScore(delta.total)}</span>` : ''}
             <span class="tv-rank-total" data-score="${row.score}">${formatScore(row.score)}</span>
           </div>
           <div class="tv-rank-bar"><span data-bar style="width:${pct}%"></span></div>
@@ -677,7 +692,9 @@
     const rows = nonHostMembers()
       .slice()
       .sort((a, b) => (scores[b.userId] || 0) - (scores[a.userId] || 0));
-    const myRank = me ? rows.findIndex((m) => m.userId === me.id) + 1 : 0;
+    const finalPlaces = sharedPlaces(rows.map((m) => ({ score: scores[m.userId] || 0 })));
+    const myIndex = me ? rows.findIndex((m) => m.userId === me.id) : -1;
+    const myRank = myIndex >= 0 ? finalPlaces[myIndex] : 0;
     const myStats = me && d.finalStats ? d.finalStats[me.id] : null;
 
     if (me && winnerIds.has(me.id)) window.BahjahSoundFx.win();
@@ -696,7 +713,7 @@
     const winnerSub = top
       ? [
           lang === 'ar' ? `${formatScore(scores[top.userId] || 0)} نقطة` : `${formatScore(scores[top.userId] || 0)} points`,
-          topStats ? (lang === 'ar' ? `${topStats.correctCount} من ${d.totalRounds} صحيحة` : `${topStats.correctCount} of ${d.totalRounds} correct`) : null,
+          topStats ? (lang === 'ar' ? `${num(topStats.correctCount)} من ${num(d.totalRounds)} صحيحة` : `${topStats.correctCount} of ${d.totalRounds} correct`) : null,
         ].filter(Boolean).join(' · ')
       : '';
 
@@ -708,11 +725,11 @@
             <span>${lang === 'ar' ? 'نقاطك' : 'Your score'}</span>
           </div>
           <div class="tv-final-stat">
-            <b>${myStats.correctCount}/${d.totalRounds}</b>
+            <b>${lang === 'ar' ? `${num(myStats.correctCount)} من ${num(d.totalRounds)}` : `${myStats.correctCount}/${d.totalRounds}`}</b>
             <span>${lang === 'ar' ? 'إجابات صحيحة' : 'Correct'}</span>
           </div>
           <div class="tv-final-stat is-gold">
-            <b>${myStats.speedPct}%</b>
+            <b>${lang === 'ar' ? `${num(myStats.speedPct)}٪` : `${myStats.speedPct}%`}</b>
             <span>${lang === 'ar' ? 'السرعة' : 'Speed'}</span>
           </div>
         </div>`
@@ -738,10 +755,10 @@
             const delta = (d.lastRoundScores || {})[m.userId];
             return `
               <div class="tv-final-row ${isMe ? 'is-me' : ''} ${winnerIds.has(m.userId) ? 'is-winner' : ''}">
-                <span class="tv-final-no">${String(i + 1).padStart(2, '0')}</span>
+                <span class="tv-final-no">${num(String(finalPlaces[i]).padStart(2, '0'))}</span>
                 <span class="tv-final-av" style="background:${avatarTint(m.userId)}">${(m.displayName || '?').trim().charAt(0).toUpperCase()}</span>
                 <span class="tv-final-name">${isMe ? (lang === 'ar' ? 'أنت' : 'You') : m.displayName}</span>
-                ${isMe && delta && delta.total ? `<span class="tv-final-delta">+${delta.total}</span>` : ''}
+                ${isMe && delta && delta.total ? `<span class="tv-final-delta">+${formatScore(delta.total)}</span>` : ''}
                 <span class="tv-final-pts">${formatScore(scores[m.userId] || 0)}</span>
               </div>`;
           }).join('')}

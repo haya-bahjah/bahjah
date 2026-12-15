@@ -169,33 +169,48 @@ const BahjahRoomActions = (() => {
 
   async function joinByCode(inputId) {
     const input = document.getElementById(inputId);
-    const code = input.value.trim().toUpperCase();
-    if (!code) {
+    // Spaces and dashes typed off a TV ("MH-DB") are not part of any code.
+    const typed = input.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    if (!typed) {
       showToast(isArabic() ? 'أدخل رمز الغرفة أولاً.' : 'Enter a room code first.');
+      return;
+    }
+    const networkError = () => showToast(isArabic() ? 'خطأ في الشبكة — حاول مرة أخرى.' : 'Network error — please try again.');
+
+    // Every join starts with the lookup, signed in or not. A code is not
+    // always the room's own: an event's shared code (MHDB) stands for one
+    // room per game. With one of them open the lookup names that room's
+    // real code; with several it lists them, and bahjah.com/play asks which
+    // game -- the same picker the big screen's QR code leads to.
+    let room;
+    try {
+      const res = await fetch(`/api/rooms/${encodeURIComponent(typed)}/lookup`);
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(roomErrorMessage(data.error));
+        return;
+      }
+      if (Array.isArray(data.rooms)) {
+        window.location.href = `/play?code=${encodeURIComponent(typed)}`;
+        return;
+      }
+      room = { gameType: data.gameType, code: data.code || typed };
+    } catch (err) {
+      networkError();
       return;
     }
 
     const token = BahjahSession.getToken();
     if (!token) {
-      // No account -- don't force sign-in for a code join. Look up which
-      // game this code belongs to and send them straight to that lobby's
-      // guest-entry form (name + avatar only), same as scanning its QR code.
-      try {
-        const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/lookup`);
-        const data = await res.json();
-        if (!res.ok) {
-          showToast(roomErrorMessage(data.error));
-          return;
-        }
-        window.location.href = `${data.gameType}-lobby.html?code=${encodeURIComponent(code)}`;
-      } catch (err) {
-        showToast(isArabic() ? 'خطأ في الشبكة — حاول مرة أخرى.' : 'Network error — please try again.');
-      }
+      // No account -- don't force sign-in for a code join: send them straight
+      // to that lobby's guest-entry form (name + avatar only), same as
+      // scanning its QR code.
+      window.location.href = `${room.gameType}-lobby.html?code=${encodeURIComponent(room.code)}`;
       return;
     }
 
     try {
-      const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/join`, {
+      const res = await fetch(`/api/rooms/${encodeURIComponent(room.code)}/join`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -206,9 +221,19 @@ const BahjahRoomActions = (() => {
       }
       window.location.href = `${data.room.gameType}-lobby.html?code=${encodeURIComponent(data.room.code)}`;
     } catch (err) {
-      showToast(isArabic() ? 'خطأ في الشبكة — حاول مرة أخرى.' : 'Network error — please try again.');
+      networkError();
     }
   }
+
+  // Enter in a join-by-code box joins, on every page that has one. Pages
+  // that wire their own key handler or wrap the box in a form already do
+  // this; the rest (the home page among them) used to ignore Enter.
+  document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (e.key !== 'Enter' || e.defaultPrevented || !t || t.id !== 'room-input' || t.form) return;
+    e.preventDefault();
+    joinByCode('room-input');
+  });
 
   return { showToast, roomErrorMessage, requireSignedIn, createRoom, hostGame, navigateTo, joinByCode };
 })();

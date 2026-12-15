@@ -523,7 +523,9 @@
 
     const sub = pending
       ? (lang === 'ar' ? `«${pendingName}» مطروح. لم يُؤكَّد بعد.` : `${pendingName} is on the table. Not confirmed yet.`)
-      : (lang === 'ar' ? 'ثلاثة أنواع مختلفة من الأسئلة.' : 'Three different kinds of question.');
+      : choices.length === 2
+        ? (lang === 'ar' ? 'نوعان مختلفان من الأسئلة.' : 'Two different kinds of question.')
+        : (lang === 'ar' ? 'ثلاثة أنواع مختلفة من الأسئلة.' : 'Three different kinds of question.');
     const foot = `
       <button type="button" id="kyb-hc-confirm-difficulty"
         class="bh-btn bh-btn--primary bh-btn--md kyb-diff-confirm"
@@ -555,14 +557,37 @@
   function renderAnswering(d, lang) {
     const answered = new Set(Array.isArray(d.answeredUserIds) ? d.answeredUserIds : []);
 
+    // Nothing in this game runs on a clock, so a phone that never answers --
+    // walked off, locked, or just stuck -- would hold the room here for good.
+    // The host can move the room on once there is something to match (two
+    // answers); whoever has not answered sits this round out.
+    const canMoveOn = answered.size >= 2 && waitingCount(d) > 0;
     mount.innerHTML = `
       <div class="kyb-stage">
         ${stageHead(d, lang === 'ar' ? 'الإجابة' : 'Answering')}
         ${promptCard(d)}
         ${waitingRow(d, lang)}
         ${progressRow(d, answered, lang === 'ar' ? 'أجابوا' : 'Answered')}
+        ${waitingCount(d) > 0 ? `
+        <div class="kyb-moveon-row">
+          <button type="button" id="hc-moveon-btn" class="bh-btn bh-btn--ghost bh-btn--md"${canMoveOn ? '' : ' disabled'}>${
+            lang === 'ar' ? 'انتقل إلى المطابقة ◀' : 'Move on to matching ▶'
+          }</button>
+          <span class="kyb-moveon-hint">${
+            canMoveOn
+              ? (lang === 'ar' ? 'من لم يُجب يجلس هذه الجولة.' : "Anyone who hasn't answered sits this round out.")
+              : (lang === 'ar' ? 'متاح بعد إجابتين.' : 'Available once two people have answered.')
+          }</span>
+        </div>` : ''}
       </div>
     `;
+    const moveOn = document.getElementById('hc-moveon-btn');
+    if (moveOn) {
+      moveOn.addEventListener('click', () => {
+        moveOn.disabled = true;
+        if (socket) socket.emit('game:action', { action: { type: 'advance', roundIndex: d.roundIndex, phase: 'answering' } });
+      });
+    }
   }
 
   // TV · MATCH, from the handoff. The screen owns the whole display: its own
@@ -586,6 +611,10 @@
     return { display, answers };
   }
 
+  // The round whose Show the truth was pressed: one press per round, however
+  // often the screen repaints under it.
+  let truthSent = -1;
+
   function renderGuessing(d, lang) {
     mount.innerHTML = '';
 
@@ -597,10 +626,16 @@
       matched: d.guessedCount || 0,
       matchedTotal: round.display.length,
       wobble: 1,
-      // Nobody taps a television: this display is never the controller, so the
-      // server would reject an advance from here. The CTA stays out of the way
-      // until a game loop hands the screen something to do with it.
-      onShowTruth: null,
+      // This screen is the host's, and the host is the room's controller
+      // (rooms/service.ts roomControllerId), so the server takes an advance
+      // from it. Matching has no clock: without this, one phone that never
+      // sent its board held the room on this screen with no way forward.
+      // Boards not sent by then simply score nothing this round.
+      onShowTruth: () => {
+        if (truthSent === d.roundIndex) return;
+        truthSent = d.roundIndex;
+        if (socket) socket.emit('game:action', { action: { type: 'advance', roundIndex: d.roundIndex, phase: 'guessing' } });
+      },
       labels: lang === 'ar' ? {
         round: `الجولة ${d.roundIndex + 1} من ${d.totalRounds}`,
         status: 'المطابقة',

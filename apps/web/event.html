@@ -93,10 +93,23 @@
     .host-card-body{ flex-direction:row; align-items:center; }
   }
   @media (max-width:420px){
-    .host-card-art{ width:112px; }
-    .host-card-body{ flex-direction:column; align-items:stretch; gap:10px; }
-    .host-card-cta{ width:100%; }
+    .host-card-art{ width:96px; }
+    .host-card-body{ flex-direction:column; align-items:stretch; gap:10px; padding-inline:14px; }
+    /* The label may wrap rather than push past the card's edge. */
+    .host-card-cta{ width:100%; min-width:0; white-space:normal; letter-spacing:.02em; padding-inline:10px; line-height:1.25; }
   }
+
+  /* Contrast: the light theme's green is too pale behind a white label, and
+     the muted grey too faint for the steps and the footer, in both themes. */
+  html[data-theme="light"] .host-card-cta.bh-btn--primary{ background:#0E7F43; border-color:#0E7F43; }
+  .step p{ color:var(--text-secondary); }
+  .site-footer .copy{ color:var(--text-secondary); }
+  /* EN / ع: a finger-sized target. */
+  .site-header .switch button{ min-width:36px; min-height:36px; padding:6px 8px; }
+  .site-header .switch button{ color:var(--text-secondary); }
+  html[data-theme="light"] .site-header .switch button.active{ color:#0B6577; }
+  .ev-retry{ display:block; margin:14px auto 0; }
+  .ev-retry[hidden]{ display:none; }
 
   .ev-note{ margin:24px auto 0; max-width:520px; text-align:center; font-size:15px; font-weight:700; color:var(--text-secondary); }
   .ev-note[data-tone="error"]{ color:var(--hot-pink, #ff3ea5); }
@@ -154,12 +167,13 @@
       </section>
     </div>
     <p class="ev-note" id="ev-note" data-tone="wait">…</p>
+    <button type="button" class="bh-btn bh-btn--ghost bh-btn--md ev-retry" id="ev-retry" hidden></button>
   </section>
 </main>
 
 <footer class="site-footer">
   <div class="wrap foot-row">
-    <p class="copy lang-fade" data-en="© 2026 Bahjah. All rights reserved." data-ar="© ٢٠٢٦ بهجة. جميع الحقوق محفوظة.">© 2026 Bahjah. All rights reserved.</p>
+    <p class="copy lang-fade" data-en="© 2027 Bahjah. All rights reserved." data-ar="© ٢٠٢٧ بهجة. جميع الحقوق محفوظة.">© 2027 Bahjah. All rights reserved.</p>
     <div class="social-icons">
       <a class="social-icon" aria-label="X" href="https://x.com/playbahjah?s=11&amp;t=Dk0ESIiNrkNccTDbnlo2gg" target="_blank" rel="noopener noreferrer"><svg class="icon-x" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
       <a class="social-icon" aria-label="TikTok" href="https://www.tiktok.com/@play.bahjah?_r=1&amp;_t=ZS-98BjoxVTPzs" target="_blank" rel="noopener noreferrer"><svg class="icon-tiktok" viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 5.82s.51.5 0 0A4.278 4.278 0 0 1 15.54 3h-3.09v12.4a2.592 2.592 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6c0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64c0 3.33 2.76 5.7 5.69 5.7c3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48z"/></svg></a>
@@ -200,10 +214,12 @@
         ['اكتبوا اسمكم والعبوا', 'بلا تطبيق ولا تسجيل. تبدأ اللعبة حين يضغط المضيف «ابدأ».'],
       ],
       dead: 'هذا الرابط غير مفعّل.',
+      offline: 'تعذّر الاتصال ببهجة. تأكد من اتصالك بالإنترنت وحاول مرة أخرى.',
+      retry: 'حاول مرة أخرى',
       failed: 'تعذّر إنشاء الغرفة — حاول مرة أخرى.',
     },
     en: {
-      sub: 'An Interactive Games Experience for Almuhaidib Group. Everyone plays from their phone, in Arabic or English.',
+      sub: 'An Interactive Games Experience for Al Muhaidib Group. Everyone plays from their phone, in Arabic or English.',
       start: 'Start the game',
       starting: 'Setting up the room…',
       howTitle: 'How to join',
@@ -216,6 +232,8 @@
         ['Enter your name and play', 'No app, no sign-up. The game begins when the host presses Start.'],
       ],
       dead: 'This link is not active.',
+      offline: 'Could not reach Bahjah. Check the connection and try again.',
+      retry: 'Try again',
       failed: 'Could not create the room — please try again.',
     },
   };
@@ -223,6 +241,16 @@
   const key = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '');
   const note = document.getElementById('ev-note');
   const langSwitch = document.getElementById('ev-switch');
+  const retryBtn = document.getElementById('ev-retry');
+
+  // The footer's year follows the clock (never earlier than the event's).
+  (function footerYear() {
+    const y = String(Math.max(2027, new Date().getFullYear()));
+    document.querySelectorAll('footer .copy[data-en][data-ar]').forEach((p) => {
+      p.dataset.en = p.dataset.en.replace(/\d{4}/, y);
+      p.dataset.ar = p.dataset.ar.replace(/[٠-٩]{4}/, y.replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]));
+    });
+  })();
   let event = null;
   let busy = false;
 
@@ -346,9 +374,21 @@
   if (document.fonts) document.fonts.ready.then(fitArt);
 
   applyLang(pageLang());
+  // The page is drawn in its language now: show it (prefs-boot.js hid it so
+  // it would not flash in the wrong one), before the network is waited on.
+  document.documentElement.style.visibility = '';
 
+  retryBtn.addEventListener('click', () => {
+    retryBtn.hidden = true;
+    showNote('…', 'wait');
+    load();
+  });
+
+  function load() {
   fetch(`/api/events/${encodeURIComponent(key)}`)
-    .then((res) => (res.ok ? res.json() : Promise.reject(res)))
+    // A 404 means the link is not (or no longer) an event; anything else --
+    // no network, a server hiccup -- is worth another try, and says so.
+    .then((res) => (res.ok ? res.json() : Promise.reject(res.status === 404 ? 'dead' : 'offline')))
     .then((data) => {
       event = data.event;
       if (!Array.isArray(event.games)) event.games = [{ gameType: event.gameType, maxPlayers: event.maxPlayers }];
@@ -363,8 +403,15 @@
       note.style.display = 'none';
       render();
     })
-    .catch(() => showNote(COPY[lang()].dead, 'error'))
-    .finally(() => { document.documentElement.style.visibility = ''; });
+    .catch((why) => {
+      const c = COPY[lang()];
+      if (why === 'dead') { showNote(c.dead, 'error'); return; }
+      showNote(c.offline, 'error');
+      retryBtn.textContent = c.retry;
+      retryBtn.hidden = false;
+    });
+  }
+  load();
 
   function start(gameType, btn) {
     if (busy) return;
