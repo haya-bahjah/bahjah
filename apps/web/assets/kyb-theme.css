@@ -657,6 +657,10 @@ body.kyb.kyb-tv-active > .back-row{ display:none; }
 
 /* "ANSWERED" row: one chip per player, each in that player's own colour. */
 .kyb .kyb-answered{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+/* The host's way past a phone that never answers (knows-you-best-host-console.js). */
+.kyb .kyb-moveon-row{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-top:8px; }
+.kyb .kyb-moveon-row .bh-btn[disabled]{ opacity:.45; cursor:not-allowed; }
+.kyb .kyb-moveon-hint{ font-size:13px; color:var(--text-muted); }
 .kyb .kyb-answered-list{ display:flex; gap:10px; flex-wrap:wrap; }
 .kyb .kyb-chip{
   display:grid; place-items:center; width:44px; height:44px;

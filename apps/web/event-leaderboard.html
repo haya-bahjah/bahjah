@@ -317,6 +317,7 @@ html.flow .foot .social-icon{width:20px;height:20px}
   // After a figure, Arabic takes the plural only for 3-10; 1, 2 and 11+ take the singular.
   const many = (n, one, more) => (n >= 3 && n <= 10 ? more : one);
   const s_ = (n) => (n === 1 ? '' : 's');
+  const YEAR = String(Math.max(2027, new Date().getFullYear()));
 
   const COPY = {
     en: {
@@ -326,8 +327,8 @@ html.flow .foot .social-icon{width:20px;height:20px}
       place: ['1st', '2nd', '3rd'], unit: (n) => (n === 1 ? 'pt' : 'pts'),
       chase: 'The chase',
       gap: (n) => (n === 0 ? '4th is level on points with 3rd' : `4th is ${n} pt${s_(n)} off the podium`),
-      games: 'Game champions', rounds: (n) => (n ? `${n} round${s_(n)} played` : 'Not played yet'), open: 'Open seat',
-      copy: '© 2026 Bahjah. All rights reserved.',
+      games: 'Game champions', rounds: (n) => (n ? `${n} game${s_(n)} played` : 'Not played yet'), open: 'Open seat',
+      copy: `© ${YEAR} Bahjah. All rights reserved.`,
       empty: 'No results yet. The board fills in as each game wraps up.',
       dead: 'This link is not active.',
       chaseUnit: false,
@@ -341,8 +342,8 @@ html.flow .foot .social-icon{width:20px;height:20px}
       chase: 'سباق المراكز',
       gap: (n) => (n === 0 ? 'الرابع يعادل الثالث بالنقاط'
         : `${n === 1 ? 'نقطة واحدة' : n === 2 ? 'نقطتان' : `${num(n)} ${many(n, 'نقطة', 'نقاط')}`} تفصل الرابع عن المنصّة`),
-      games: 'أبطال الألعاب', rounds: (n) => (n ? `${num(n)} ${many(n, 'جولة', 'جولات')}` : 'لم تُلعب بعد'), open: 'مقعد شاغر',
-      copy: '© ٢٠٢٦ بهجة. جميع الحقوق محفوظة.',
+      games: 'أبطال الألعاب', rounds: (n) => (n ? `${num(n)} ${many(n, 'لعبة', 'ألعاب')}` : 'لم تُلعب بعد'), open: 'مقعد شاغر',
+      copy: `© ${YEAR.replace(/\d/g, (d) => AR_DIGITS[d])} بهجة. جميع الحقوق محفوظة.`,
       empty: 'لا نتائج بعد. تمتلئ اللوحة مع انتهاء كل لعبة.',
       dead: 'هذا الرابط غير مفعّل.',
       chaseUnit: true,   // Arabic chase rows read "٧ نقاط"
@@ -491,6 +492,10 @@ html.flow .foot .social-icon{width:20px;height:20px}
     const c = C(); const e = podEls[pos];
     e.step.classList.toggle('open', !s);
     e.step.dataset.place = s ? s.place : pos + 1;
+    // Players who share a place stand at the same height.
+    const shared = s && s.place !== pos + 1 ? POD.find((sp) => sp.pos === s.place - 1) : null;
+    if (shared) e.step.style.setProperty('--h', shared.h + 'px');
+    else e.step.style.setProperty('--h', POD.find((sp) => sp.pos === pos).h + 'px');
     e.av.textContent = s ? initial(s.name) : '';
     e.name.textContent = s ? s.name : c.open;
     e.name.title = s ? s.name : '';
@@ -548,7 +553,9 @@ html.flow .foot .social-icon{width:20px;height:20px}
     const c = C();
     const list = ranked.slice(3, 3 + (isFlow() ? CHASE_ROWS_FLOW : CHASE_ROWS));
     $('chase-wrap').hidden = !list.length;
-    $('gap-note').textContent = ranked[3] ? c.gap(ranked[2].points - ranked[3].points) : '';
+    // Only when the next player is really off the podium: one who shares
+    // 3rd place is on it, and there is no "4th" to talk about.
+    $('gap-note').textContent = ranked[3] && ranked[3].place > 3 ? c.gap(ranked[2].points - ranked[3].points) : '';
     const box = $('chase');
 
     if (how !== 'diff') {

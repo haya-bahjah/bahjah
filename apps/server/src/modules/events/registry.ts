@@ -1,6 +1,6 @@
 import type { GameType } from '@bahjah/shared';
 import type { TriviaQuestion } from '../games/trivia/questionBank';
-import { ALMUHAIDIB_CATEGORY, ALMUHAIDIB_TRIVIA } from './almuhaidibTrivia';
+import { ALMUHAIDIB_CATEGORY, ALMUHAIDIB_DECKS, ALMUHAIDIB_TRIVIA } from './almuhaidibTrivia';
 
 // Private event games: a game opened from a link handed out for one event.
 //
@@ -34,7 +34,10 @@ export interface EventGame {
   // Trivia only: the event's own question set. When present, it is the whole
   // pool for the event's Trivia rooms, and the host's category picker is
   // replaced by a fixed category (trivia/config.ts, trivia-lobby-config.js).
-  triviaBank?: { title: { en: string; ar: string }; questions: TriviaQuestion[] };
+  // `decks`, when given, splits the questions into whole games (lists of
+  // ids) played in turn, so questions that give each other away never share
+  // a game (games/trivia/engine.ts, pickEventDeck).
+  triviaBank?: { title: { en: string; ar: string }; questions: TriviaQuestion[]; decks?: string[][] };
   // The fixed code this game's room is stored under, for an event whose rooms
   // all show one branded code (GameEvent.roomCode). Every room needs a code of
   // its own, so each game keeps a hidden letter after the shared one: an
@@ -48,6 +51,11 @@ export interface EventGame {
   // anyone may switch theirs during play, the lots included
   // (games/auction/config.ts, auctionRoomDefaults).
   auctionLanguage?: 'en' | 'ar';
+  // Knows You Best only: the prompt categories the event's rooms may play
+  // (names from KYB_BUILTIN_CATEGORIES). Left out, all of them. A workplace
+  // event leaves out 'For Close Ones Only', whose prompts are written for
+  // friends and family, not colleagues.
+  kybCategories?: string[];
 }
 
 export interface GameEvent {
@@ -76,6 +84,11 @@ export interface GameEvent {
   // the page opens in the visitor's language and every player can switch on
   // their own phone, as in an ordinary room.
   lang: 'en' | 'ar' | 'both';
+  // The event's own page (e.g. '/almuhaidib'). When set, the host's screen
+  // sends its back arrow and "back to games" links there instead of to the
+  // public site. Leave it unset for an event whose link must stay secret:
+  // it reaches every player's phone in the room summary.
+  homePath?: string;
 }
 
 const EVENTS: GameEvent[] = [
@@ -98,15 +111,22 @@ const EVENTS: GameEvent[] = [
         gameType: 'trivia',
         minPlayers: 2,
         maxPlayers: 25,
-        triviaBank: { title: ALMUHAIDIB_CATEGORY, questions: ALMUHAIDIB_TRIVIA },
+        triviaBank: { title: ALMUHAIDIB_CATEGORY, questions: ALMUHAIDIB_TRIVIA, decks: ALMUHAIDIB_DECKS },
         roomCode: 'MHDBT',
       },
       { gameType: 'auction', minPlayers: 3, maxPlayers: 25, roomCode: 'MHDBA', auctionLanguage: 'ar' },
-      { gameType: 'knows-you-best', minPlayers: 3, maxPlayers: 25, roomCode: 'MHDBK' },
+      {
+        gameType: 'knows-you-best',
+        minPlayers: 3,
+        maxPlayers: 25,
+        roomCode: 'MHDBK',
+        kybCategories: ['Break the Ice', 'Imagine If'],
+      },
     ],
     title: { en: 'Al Muhaidib Group', ar: 'مجموعة المهيدب' },
     logo: { src: '/assets/logos/almuhaidib-logo.png', srcLight: '/assets/logos/almuhaidib-logo-ink.png' },
     lang: 'both',
+    homePath: '/almuhaidib',
     roomCode: 'MHDB',
     // From midnight in Riyadh on the event's day.
     leaderboard: { since: '2027-01-14T00:00:00+03:00' },

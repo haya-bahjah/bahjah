@@ -11,12 +11,16 @@
   // from where it was rather than treat that call as the start of the phase.
   const spans = new Map();
 
+  // In the page's language: "12s", or "١٢ث" on an Arabic screen.
+  const isAr = () => document.documentElement.getAttribute('lang') === 'ar';
+  const digits = (t) => (isAr() ? String(t).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]) : String(t));
+
   function fmt(remainMs, longFormat) {
     const secs = Math.max(0, Math.ceil(remainMs / 1000));
-    if (!longFormat || secs < 60) return `${secs}s`;
+    if (!longFormat || secs < 60) return isAr() ? `${digits(secs)}ث` : `${secs}s`;
     const m = Math.floor(secs / 60);
     const s = secs % 60;
-    return `${m}:${String(s).padStart(2, '0')}`;
+    return digits(`${m}:${String(s).padStart(2, '0')}`);
   }
 
   // fillEl/textEl: DOM elements (either may be null/absent). endsAt: absolute

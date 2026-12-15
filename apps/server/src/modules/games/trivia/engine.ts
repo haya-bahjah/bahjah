@@ -225,6 +225,27 @@ export function pickQuestions(pool: TriviaQuestion[], count: number, recentIds: 
   return shuffle(ordered.flatMap((list, i) => list.slice(0, quotas[i])));
 }
 
+// An event bank split into whole games (EventGame.triviaBank.decks): the deck
+// with the fewest questions this host has served lately, and of those the
+// one played longest ago, in a fresh order. Null if no deck can fill a game
+// from this pool, so the ordinary pick takes over.
+export function pickEventDeck(pool: TriviaQuestion[], decks: string[][], recentIds: readonly string[]): TriviaQuestion[] | null {
+  const byId = new Map(pool.map((q) => [q.id, q]));
+  const recentRank = new Map<string, number>();
+  recentIds.forEach((id, i) => { if (!recentRank.has(id)) recentRank.set(id, i); });
+  const candidates = decks
+    .map((ids) => ids.map((id) => byId.get(id)).filter((q): q is TriviaQuestion => Boolean(q)))
+    .filter((qs) => qs.length >= Math.min(TOTAL_ROUNDS, pool.length) && qs.length > 0)
+    .map((qs) => {
+      const seen = qs.map((q) => recentRank.get(q.id)).filter((r): r is number => r !== undefined);
+      // Lower rank = served more recently; a deck never served sorts first.
+      return { qs, seen: seen.length, newest: seen.length ? Math.min(...seen) : Infinity };
+    })
+    .sort((a, b) => a.seen - b.seen || (a.newest === b.newest ? 0 : a.newest > b.newest ? -1 : 1));
+  const best = candidates[0];
+  return best ? shuffle(best.qs).slice(0, TOTAL_ROUNDS) : null;
+}
+
 // The same question with its four choices in a new order, Arabic kept in
 // step with English, and correctIndex following the right answer.
 export function shuffleChoices(question: TriviaQuestion): TriviaQuestion {
@@ -372,11 +393,13 @@ export const triviaEngine: GameEngine<TriviaData, TriviaAnswerAction> = {
     const room = await prisma.room.findUnique({ where: { code }, select: { hostId: true } });
     const hostId = room?.hostId ?? null;
     const recentIds = hostId ? await getRecentQuestionIds(hostId) : [];
-    const picked = pickQuestions(pool, TOTAL_ROUNDS, recentIds);
+    const eventBank = await getEventTriviaBank(code);
+    const deck = eventBank?.decks ? pickEventDeck(pool, eventBank.decks, recentIds) : null;
+    const picked = deck ?? pickQuestions(pool, TOTAL_ROUNDS, recentIds);
     // An event's own questions are written with the answer wherever the
     // author put it (mostly first), so their choices are reshuffled for every
     // game. The bank's are already varied and keep their order.
-    const questions = (await getEventTriviaBank(code)) ? picked.map(shuffleChoices) : picked;
+    const questions = eventBank ? picked.map(shuffleChoices) : picked;
     if (hostId) {
       await recordRecentQuestionIds(hostId, questions.map((q) => q.id));
     }

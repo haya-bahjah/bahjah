@@ -665,9 +665,15 @@
       LANG_ATTR() === 'ar' ? 'بانتظار انضمام اللاعبين…' : 'Waiting for players to join…'
     }</span>`;
 
+    // An event room's host is the event itself, named in the language the
+    // phone is showing (its host member carries one fixed-language name).
+    const eventTitle = latestRoom.event && latestRoom.event.title;
+    const hostName = eventTitle
+      ? (LANG_ATTR() === 'ar' ? eventTitle.ar : eventTitle.en)
+      : hostMember && hostMember.displayName;
     document.querySelectorAll('.host-banner').forEach((el) => {
       el.textContent = hostMember
-        ? (LANG_ATTR() === 'ar' ? `هذه اللعبة يستضيفها ${hostMember.displayName}.` : `This game is hosted by ${hostMember.displayName}.`)
+        ? (LANG_ATTR() === 'ar' ? `هذه اللعبة يستضيفها ${hostName}.` : `This game is hosted by ${hostName}.`)
         : '';
     });
 

@@ -127,6 +127,8 @@ export interface RoomSummary {
     maxPlayers: number;
     // The event's one branded code, shown in place of the room's own.
     roomCode?: string;
+    // The event's own page, where the host's screen goes back to.
+    homePath?: string;
   } | null;
   members: RoomMemberSummary[];
 }
